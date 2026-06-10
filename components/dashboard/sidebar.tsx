@@ -47,7 +47,7 @@ function NavItem({
     <Link
       href={href}
       className={cn(
-        'flex flex-col items-center justify-center gap-1.5 py-2.5 rounded-xl transition-colors duration-150 w-full',
+        'flex flex-col items-center justify-center gap-1 py-2 rounded-xl transition-colors duration-150 w-full',
         active
           ? 'text-white'
           : 'text-white/50 hover:text-white/80'
@@ -89,7 +89,10 @@ export function DashboardSidebar() {
       style={{ backgroundColor: '#0C2A1F' }}
     >
       {/* Nav items */}
-      <nav className="flex-1 flex flex-col items-center px-2 pt-3 gap-0.5">
+      <nav
+        className="flex-1 flex flex-col items-center px-2 pt-2 gap-0.5 overflow-y-auto min-h-0 [&::-webkit-scrollbar]:hidden"
+        style={{ scrollbarWidth: 'none' }}
+      >
         {NAV_MAIN.map(({ icon, label, href, exact }) => (
           <NavItem
             key={href}
