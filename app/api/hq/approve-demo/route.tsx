@@ -35,14 +35,20 @@ export async function POST(req: NextRequest) {
 
     // ── 1. Update demo_requests to active FIRST ──────────────────────
     // Must succeed before we do anything else — this is what gates login.
-    const { error: updateError } = await adminClient
+    const { data: updated, error: updateError } = await adminClient
       .from('demo_requests')
       .update({ status: 'active', expires_at: expiresAt })
       .eq('id', id)
+      .select('id')
 
     if (updateError) {
       console.error('[approve-demo] demo_requests update failed:', updateError)
       return NextResponse.json({ error: 'Failed to update request status' }, { status: 500 })
+    }
+
+    if (!updated || updated.length === 0) {
+      console.error('[approve-demo] Update matched 0 rows — wrong id or permission denied:', id)
+      return NextResponse.json({ error: 'Record not found — no rows were updated' }, { status: 404 })
     }
 
     // ── 2. Create or reset Supabase Auth user ────────────────────────

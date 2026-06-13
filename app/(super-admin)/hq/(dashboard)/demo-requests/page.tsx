@@ -12,7 +12,7 @@ import {
   ChevronDown,
 } from 'lucide-react'
 
-// Anon client used only for writes (tier update, decline) — reads go through /api/hq/demo-requests
+// Anon client used only for tier updates — status changes go through service-role API routes
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -184,15 +184,20 @@ export default function DemoRequestsPage() {
 
   async function decline(id: string) {
     setActing(id)
-    const { error } = await supabase
-      .from('demo_requests')
-      .update({ status: 'declined' })
-      .eq('id', id)
-
-    if (!error) {
-      setRows(prev => prev.map(r =>
-        r.id === id ? { ...r, status: 'declined' } : r
-      ))
+    try {
+      const res = await fetch('/api/hq/update-demo-status', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ id, status: 'declined' }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        showToast('error', json.error ?? 'Action failed. Please try again.')
+      } else {
+        setRows(prev => prev.map(r => r.id === id ? { ...r, status: 'declined' } : r))
+      }
+    } catch {
+      showToast('error', 'Network error. Please try again.')
     }
     setActing(null)
   }
