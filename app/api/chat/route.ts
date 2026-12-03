@@ -132,15 +132,21 @@ ${await buildWeatherContext()}`
       // Surface a safe, actionable reason to the chat UI instead of a silent failure
       onError: error => {
         console.error('AI stream error:', error)
-        const text = String((error as { responseBody?: string })?.responseBody ?? '') + ' ' +
-          (error instanceof Error ? error.message : String(error))
+        const message = error instanceof Error ? error.message : String(error)
+        const text = String((error as { responseBody?: string })?.responseBody ?? '') + ' ' + message
+        // Provider's own wording, with anything key-like redacted
+        const detail = message.replace(/sk-[A-Za-z0-9_*\-]+/g, 'sk-…').slice(0, 220)
+        const keyPresent = Boolean(process.env.OPENAI_API_KEY?.trim())
+
         if (/billing_not_active|insufficient_quota|billing/i.test(text))
-          return 'AI service unavailable: the OpenAI account has a billing problem (inactive billing or no credit).'
-        if (/api key|LoadAPIKeyError|invalid_api_key|OPENAI_API_KEY/i.test(text))
-          return 'AI service unavailable: the OpenAI API key is missing or invalid on this deployment.'
+          return `AI service unavailable: OpenAI billing problem (inactive billing or no credit). [${detail}]`
+        if (!keyPresent)
+          return 'AI service unavailable: OPENAI_API_KEY is not set on this deployment (redeploy after adding it).'
+        if (/api key|invalid_api_key|incorrect/i.test(text))
+          return `AI service unavailable: OpenAI rejected the API key. [${detail}]`
         if (/rate limit|rate_limit/i.test(text))
           return 'AI service is busy (rate limited). Please try again in a moment.'
-        return 'AI service error. Please try again.'
+        return `AI service error: ${detail}`
       },
     })
   } catch (error) {
