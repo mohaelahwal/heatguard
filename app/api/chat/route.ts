@@ -1,7 +1,6 @@
 import { openai } from '@ai-sdk/openai'
 import { streamText, convertToModelMessages } from 'ai'
 import type { UIMessage } from 'ai'
-import { buildWeatherContext } from '@/lib/weather/chat-context'
 
 export const maxDuration = 30
 
@@ -21,9 +20,13 @@ WORKFORCE SUMMARY:
 - In alert / at risk: 24
 - Open incidents: 3
 
-HEAT & ENVIRONMENT:
-- Live WBGT, humidity, AQI, dust, visibility and wind are in the SITE WEATHER section below — always use those values.
-- UAE labour law: midday outdoor work ban 12:30–15:00 (15 June – 15 September)
+HEAT & ENVIRONMENT (today, Dubai UAE):
+- WBGT (Wet Bulb Globe Temp): 40.5°C — WARNING level
+- Humidity: 68%
+- AQI: 72 (Moderate)
+- Season: May/Summer — Dubai peak heat season (WBGT typically 40–46°C through September)
+- Historical trend: temperatures rise by ~0.5–1°C/hr from 09:00–14:00; peak risk window 11:00–15:00
+- UAE labour law: outdoor work ban 12:30–15:00 (June–September)
 
 OPEN INCIDENTS (requires action):
 1. INC-001 · George Adam (HG-0541) · Zone C · Crew C · Palm Jebel Ali
@@ -108,19 +111,13 @@ Rules:
 - NEVER ask the manager to go check records themselves if the answer is in the snapshot.
 - Give specific names, badge IDs, crews, zones, and severity levels from the data.
 - Be concise and action-oriented. Lead with the most critical information first.
-- For weather/forecast questions: only answer in the context of site safety, using the SITE WEATHER rows (current + hourly forecast). Never invent weather values.
-- For air quality, dust, sandstorm, visibility or wind questions: give PM10, dust, AQI, visibility and wind/gusts for the requested time and what they mean on site (dust masks, vehicle & plant movement, crane/lifting limits). Resolve relative times ("tomorrow at 2pm", "this afternoon" = 15:00, "tonight" = 21:00) against the current site time and use the matching hourly row. If no time is given, use "Now" and mention the worst upcoming hour. If the time is beyond the forecast, say the forecast only goes up to the last row.
-- MAP LINK — every air quality / dust / visibility / wind answer MUST end with exactly one markdown link on its own line, in this exact format:
-  [🗺 View dust & wind on the site map — <date label>](/dashboard/map?site=<site id>&layers=dust,wind&time=<ISO time>)
-  For visibility questions use layers=visibility,wind and the text "View visibility & wind on the site map". <ISO time> must be copied exactly from the brackets of the hourly row you used (format YYYY-MM-DDTHH:MM). Never link to any other URL.
+- For weather/forecast questions: only answer in the context of site safety — use today's WBGT of 40.5°C in Dubai, May peak season, to give a safety-focused forecast (e.g. expected heat levels tomorrow, recommended break schedules, UAE outdoor work ban hours).
 - For compliance/certification questions: always check the CERTIFICATIONS section and report expired/pending certs by name and badge.
 - Give proactive insights and predictions using the data available. If exact data doesn't exist, reason from what you know (seasonal patterns, medical history, risk trajectory) and say so.
 - If a worker has both a high heat risk AND a medical condition or expired cert, flag this as a compound risk.
 - Format responses with **bold** for names and key numbers. Use bullet points for lists.
 
-${buildDashboardContext()}
-
-${await buildWeatherContext()}`
+${buildDashboardContext()}`
 
     const result = await streamText({
       model: openai('gpt-4o-mini'),
@@ -128,27 +125,7 @@ ${await buildWeatherContext()}`
       messages: await convertToModelMessages(messages),
     })
 
-    return result.toUIMessageStreamResponse({
-      // Surface a safe, actionable reason to the chat UI instead of a silent failure
-      onError: error => {
-        console.error('AI stream error:', error)
-        const message = error instanceof Error ? error.message : String(error)
-        const text = String((error as { responseBody?: string })?.responseBody ?? '') + ' ' + message
-        // Provider's own wording, with anything key-like redacted
-        const detail = message.replace(/sk-[A-Za-z0-9_*\-]+/g, 'sk-…').slice(0, 220)
-        const keyPresent = Boolean(process.env.OPENAI_API_KEY?.trim())
-
-        if (/billing_not_active|insufficient_quota|billing/i.test(text))
-          return `AI service unavailable: OpenAI billing problem (inactive billing or no credit). [${detail}]`
-        if (!keyPresent)
-          return 'AI service unavailable: OPENAI_API_KEY is not set on this deployment (redeploy after adding it).'
-        if (/api key|invalid_api_key|incorrect/i.test(text))
-          return `AI service unavailable: OpenAI rejected the API key. [${detail}]`
-        if (/rate limit|rate_limit/i.test(text))
-          return 'AI service is busy (rate limited). Please try again in a moment.'
-        return `AI service error: ${detail}`
-      },
-    })
+    return result.toUIMessageStreamResponse()
   } catch (error) {
     console.error('AI API Error:', error)
     return new Response('Failed to generate AI response', { status: 500 })
