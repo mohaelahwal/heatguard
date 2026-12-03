@@ -112,7 +112,9 @@ Rules:
 - For air quality, dust, sandstorm, visibility or wind questions: give PM10, dust, AQI, visibility and wind/gusts for the requested time and what they mean on site (dust masks, vehicle & plant movement, crane/lifting limits). Resolve relative times ("tomorrow at 2pm", "this afternoon" = 15:00, "tonight" = 21:00) against the current site time and use the matching hourly row. If no time is given, use "Now" and mention the worst upcoming hour. If the time is beyond the forecast, say the forecast only goes up to the last row.
 - MAP LINK — every air quality / dust / visibility / wind answer MUST end with exactly one markdown link on its own line, in this exact format:
   [🗺 View dust & wind on the site map — <date label>](/dashboard/map?site=<site id>&layers=dust,wind&time=<ISO time>)
-  For visibility questions use layers=visibility,wind and the text "View visibility & wind on the site map". <ISO time> must be copied exactly from the brackets of the hourly row you used (format YYYY-MM-DDTHH:MM). Never link to any other URL.
+  For visibility questions use layers=visibility,wind and the text "View visibility & wind on the site map". <date label> is the readable label before the brackets of the row you used (e.g. "Sat 5 Dec 14:00"); <ISO time> must be copied exactly from inside those brackets (format YYYY-MM-DDTHH:MM). Never link to any other URL.
+- Site limits for weather answers: PM10 < 100 µg/m³ = no dust restriction; 100–250 = CAUTION (dust masks advised); ≥ 250 = STOP (FFP2 masks, limit exposure). Visibility ≥ 3 km = normal; 1–3 km = CAUTION (banksman, lights on); < 1 km = STOP vehicle & plant movement. US AQI: 0–50 good, 51–100 moderate, 101–150 unhealthy for sensitive groups, 151–200 unhealthy, 201+ very unhealthy. Each weather row puts a status in brackets right after the measurement it comes from (e.g. "gusts 31 km/h (crane CAUTION: …)", "PM10 34 µg/m³ (dust exposure OK)", "AQI 68 (moderate)"). These bracketed statuses are authoritative — attach each one only to its own measurement, never claim a restriction the row does not show, and mention every non-OK status in the row you used.
+- Do not use markdown headings (#). Use **bold** labels and bullet points instead.
 - For compliance/certification questions: always check the CERTIFICATIONS section and report expired/pending certs by name and badge.
 - Give proactive insights and predictions using the data available. If exact data doesn't exist, reason from what you know (seasonal patterns, medical history, risk trajectory) and say so.
 - If a worker has both a high heat risk AND a medical condition or expired cert, flag this as a compound risk.
@@ -132,8 +134,12 @@ ${await buildWeatherContext()}`
       // Surface a safe, actionable reason to the chat UI instead of a silent failure
       onError: error => {
         console.error('AI stream error:', error)
-        const message = error instanceof Error ? error.message : String(error)
-        const text = String((error as { responseBody?: string })?.responseBody ?? '') + ' ' + message
+        // OpenAI stream errors arrive as plain objects: { type: 'error', error: { code, message } }
+        const e = error as { error?: { message?: string; code?: string }; responseBody?: string } | null
+        const message =
+          e?.error?.message ??
+          (error instanceof Error ? error.message : typeof error === 'string' ? error : JSON.stringify(error))
+        const text = [message, e?.error?.code, e?.responseBody].filter(Boolean).join(' ')
         // Provider's own wording, with anything key-like redacted
         const detail = message.replace(/sk-[A-Za-z0-9_*\-]+/g, 'sk-…').slice(0, 220)
         const keyPresent = Boolean(process.env.OPENAI_API_KEY?.trim())

@@ -13,22 +13,30 @@ function dateLabel(time: string): string {
   return `${wd} ${d} ${mon} ${time.slice(11, 16)}`
 }
 
-const SHORT: Record<string, string> = {
-  crane: 'crane', height: 'height work', vehicles: 'vehicles', outdoor: 'outdoor work', respiratory: 'dust',
+function aqiBand(v: number | null): string {
+  if (v == null) return 'n/a'
+  if (v > 200) return 'very unhealthy'
+  if (v > 150) return 'unhealthy'
+  if (v > 100) return 'unhealthy for sensitive groups'
+  if (v > 50)  return 'moderate'
+  return 'good'
 }
 
+/* Each status sits right next to the measurement that drives it, so the
+   model can't attach a wind restriction to the dust reading (or vice versa). */
 function row(p: WeatherPoint): string {
+  const a = Object.fromEntries(assessActivities(p).map(x => [x.key, x]))
+  const s = (key: string, name: string) =>
+    a[key].status === 'go' ? `${name} OK` : `${name} ${a[key].status.toUpperCase()}: ${a[key].reason}`
+
+  const windTags = [s('crane', 'crane'), s('height', 'height work')]
   const vis = p.visibilityM == null ? 'n/a' : `${(p.visibilityM / 1000).toFixed(1)} km`
-  const restricted = assessActivities(p)
-    .filter(a => a.status !== 'go')
-    .map(a => `${SHORT[a.key]} ${a.status.toUpperCase()}`)
   return [
     `${dateLabel(p.time)} (${p.time})`,
-    `${Math.round(p.tempC)}°C RH${Math.round(p.humidity)}% WBGT ${p.wbgt}`,
-    `wind ${Math.round(p.windKmh)} km/h from ${compass(p.windDir)}, gusts ${Math.round(p.gustKmh)}`,
-    `vis ${vis}`,
-    `PM10 ${p.pm10 == null ? 'n/a' : Math.round(p.pm10)} dust ${p.dust == null ? 'n/a' : Math.round(p.dust)} AQI ${p.usAqi ?? 'n/a'}`,
-    restricted.length ? restricted.join(', ') : 'all GO',
+    `temp ${Math.round(p.tempC)}°C, RH ${Math.round(p.humidity)}%, WBGT ${p.wbgt} (${s('outdoor', 'heavy outdoor work')})`,
+    `wind ${Math.round(p.windKmh)} km/h from ${compass(p.windDir)}, gusts ${Math.round(p.gustKmh)} km/h (${windTags.join('; ')})`,
+    `visibility ${vis} (${s('vehicles', 'vehicles & plant')})`,
+    `PM10 ${p.pm10 == null ? 'n/a' : Math.round(p.pm10)} µg/m³ (${s('respiratory', 'dust exposure')}), dust ${p.dust == null ? 'n/a' : Math.round(p.dust)} µg/m³, AQI ${p.usAqi ?? 'n/a'} (${aqiBand(p.usAqi)})`,
   ].join(' | ')
 }
 
