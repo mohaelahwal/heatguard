@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   useJsApiLoader,
   GoogleMap,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SITES } from '@/lib/weather/sites'
+import { dayHourLabel } from '@/lib/weather/open-meteo'
 import {
   WeatherOverlay,
   WeatherTimeSlider,
@@ -525,6 +527,25 @@ export default function LiveMapPage() {
   const mapRef = useRef<google.maps.Map | null>(null)
   const anyWeather = wxLayers.dust || wxLayers.wind || wxLayers.visibility
 
+  // Deep links, e.g. from HeatGuard AI:
+  //   /dashboard/map?site=palm-jebel&layers=dust,wind&time=2026-12-05T14:00
+  const searchParams = useSearchParams()
+  const [pendingTime, setPendingTime] = useState<string | null>(null)
+
+  useEffect(() => {
+    const site = searchParams.get('site')
+    if (site && SITE_CONFIG[site]) setSelectedSiteId(site)
+
+    const layers = (searchParams.get('layers') ?? '').split(',')
+    if (layers.some(l => l === 'dust' || l === 'wind' || l === 'visibility')) {
+      const dust = layers.includes('dust')
+      setWxLayers({ dust, wind: layers.includes('wind'), visibility: !dust && layers.includes('visibility') })
+    }
+
+    const time = searchParams.get('time')
+    if (time && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(time)) setPendingTime(time)
+  }, [searchParams])
+
   function toggleWeather(key: WeatherLayerKey) {
     setWxLayers(prev => {
       const next = { ...prev, [key]: !prev[key] }
@@ -611,20 +632,34 @@ export default function LiveMapPage() {
 
   const { grid: wxGrid, loading: wxLoading, error: wxError } = useWeatherGrid(activeSite, anyWeather)
 
-  // Zoom out to the regional view when weather layers are on, back in when off
+  // Regional view while weather layers are on (zoom prop below); re-centre when they go off
   useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    if (anyWeather) {
-      if ((map.getZoom() ?? 16) > 11) map.setZoom(10)
-    } else {
-      map.setZoom(16)
-      map.panTo(siteCenter)
-    }
+    if (!anyWeather) mapRef.current?.panTo(siteCenter)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anyWeather])
 
   useEffect(() => { setWxHour(0) }, [selectedSiteId])
+
+  // Jump the forecast slider to a linked time once the grid has loaded
+  useEffect(() => {
+    if (!pendingTime || !wxGrid || wxGrid.times.length === 0) return
+    const times = wxGrid.times
+    const hour  = `${pendingTime.slice(0, 13)}:00`
+    let idx = times.indexOf(hour)
+    let message = `Showing forecast for ${dayHourLabel(hour)}`
+    if (idx < 0) {
+      if (hour < times[0]) {
+        idx = 0
+        message = `${dayHourLabel(hour)} has passed — showing now`
+      } else {
+        idx = times.length - 1
+        message = `Forecast ends ${dayHourLabel(times[idx])} — showing latest`
+      }
+    }
+    setWxHour(idx)
+    setPendingTime(null)
+    setToasts(prev => [...prev, { id: Date.now(), message, icon: 'success' }])
+  }, [pendingTime, wxGrid])
 
   const { workers: WORKERS, infra: INFRA } = useMemo(
     () => generateSiteData(activeSite.lat, activeSite.lng),
@@ -650,7 +685,7 @@ export default function LiveMapPage() {
         <GoogleMap
           mapContainerStyle={{ width: '100%', height: '100%' }}
           center={siteCenter}
-          zoom={16}
+          zoom={anyWeather ? 10 : 16}
           options={{
             styles: MAP_STYLES,
             disableDefaultUI: true,

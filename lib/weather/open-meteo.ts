@@ -17,6 +17,9 @@ const WX_VARS = [
 ].join(',')
 const AQ_VARS = 'pm10,pm2_5,dust,us_aqi'
 
+/** Forecast horizon shared by the map slider and the AI assistant (CAMS dust goes ~5 days out). */
+export const FORECAST_HOURS = 96
+
 export interface WeatherPoint {
   time:        string        // site-local "YYYY-MM-DDTHH:mm"
   tempC:       number
@@ -148,7 +151,7 @@ export interface WeatherGrid {
 export async function fetchWeatherGrid(
   lat: number,
   lng: number,
-  { size = 7, step = 0.15, hours = 48 } = {},
+  { size = 7, step = 0.15, hours = FORECAST_HOURS } = {},
 ): Promise<WeatherGrid> {
   const half = (size - 1) / 2
   const pts: Array<{ lat: number; lng: number }> = []

@@ -27,6 +27,16 @@ function renderContent(content: string) {
   const linkStyle = 'color:#00D15A;font-weight:600;text-decoration:underline;cursor:pointer;'
 
   const html = content
+    // Escape HTML first — model output must never be injected as markup
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    // [text](/dashboard/...) — in-app links only (e.g. map with weather layers)
+    .replace(
+      /\[([^\]\n]+)\]\((\/dashboard\/[^\s)]*)\)/g,
+      `<a href="$2" style="${linkStyle}">$1</a>`,
+    )
     // **Name (HG-XXXX)** — badge inside bold → linked
     .replace(
       /\*\*([^*]*?HG-(\d{4})[^*]*?)\*\*/g,
@@ -203,8 +213,8 @@ export function AIChatbot() {
 
         {/* Suggested prompts */}
         {!hasUserMessages && (
-          <div className="px-4 pb-2 flex flex-col gap-2">
-            {['Any workers at risk?', 'Whose certificate or license has expired?', 'Show compliance gaps', 'Summarize today'].map(p => (
+          <div className="px-4 pb-2 flex flex-col gap-1.5">
+            {['Any workers at risk?', 'How are air quality & visibility on site?', 'Whose certificate or license has expired?', 'Show compliance gaps', 'Summarize today'].map(p => (
               <div
                 key={p}
                 className="rounded-full p-[1.5px]"
@@ -212,7 +222,7 @@ export function AIChatbot() {
               >
                 <button
                   onClick={() => sendMessage({ text: p })}
-                  className="w-full bg-white rounded-full px-4 py-2 text-[12px] text-[#00D15A] font-semibold hover:bg-[#00D15A] hover:text-white transition-colors text-center"
+                  className="w-full bg-white rounded-full px-4 py-1.5 text-[12px] text-[#00D15A] font-semibold hover:bg-[#00D15A] hover:text-white transition-colors text-center"
                 >
                   {p}
                 </button>

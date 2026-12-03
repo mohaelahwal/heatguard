@@ -2,7 +2,7 @@
 
 /* ──────────────────────────────────────────────────────────────────
    Weather layers for the Live Site Map:
-   dust / PM10 grid, wind arrows, visibility grid, 48 h time slider
+   dust / PM10 grid, wind arrows, visibility grid, forecast time slider
    and a compact "site weather" summary for the control panel.
 ────────────────────────────────────────────────────────────────── */
 
@@ -193,7 +193,7 @@ export function WeatherTimeSlider({
             aria-label="Forecast hour"
           />
           <div className="flex justify-between text-[9px] text-gray-400 mt-0.5">
-            {times.filter((_, i) => i % 12 === 0).map(t => <span key={t}>{dayHourLabel(t)}</span>)}
+            {times.filter((_, i) => i % 24 === 0).map(t => <span key={t}>{dayHourLabel(t)}</span>)}
           </div>
           <WeatherSourceNote className="mt-2" />
         </>
