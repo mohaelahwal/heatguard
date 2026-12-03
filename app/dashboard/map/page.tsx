@@ -19,8 +19,19 @@ import {
   Wind,
   Building2,
   ChevronDown,
+  CloudFog,
+  Eye,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { SITES } from '@/lib/weather/sites'
+import {
+  WeatherOverlay,
+  WeatherTimeSlider,
+  WeatherLegendSection,
+  SiteWeatherSummary,
+  useWeatherGrid,
+  type WeatherLayerKey,
+} from '@/components/dashboard/map-weather'
 
 // ── Types ─────────────────────────────────────────────────────────
 
@@ -63,10 +74,7 @@ type HoverItem =
   | { type: 'infra';  data: Infra  }
 
 // ── Site configuration ────────────────────────────────────────────
-const SITE_CONFIG: Record<string, { name: string; lat: number; lng: number }> = {
-  'palm-jebel': { name: 'Palm Jebel Ali (CT-452-JBL)', lat: 24.985056, lng: 55.027472 },
-  'jabal-ali':  { name: 'Jabal Ali (ET-355-SWT)',       lat: 25.014528, lng: 54.983972 },
-}
+const SITE_CONFIG = SITES
 
 // ── Role pools ────────────────────────────────────────────────────
 const ROLES: Record<Risk, string[]> = {
@@ -158,8 +166,8 @@ function dist(a: google.maps.LatLngLiteral, b: google.maps.LatLngLiteral) {
   return Math.sqrt((a.lat - b.lat) ** 2 + (a.lng - b.lng) ** 2)
 }
 
-function nearestCoolingTent(worker: Worker): Infra {
-  const tents = INFRA.filter(i => i.type === 'cooling')
+function nearestCoolingTent(worker: Worker, infra: Infra[]): Infra {
+  const tents = infra.filter(i => i.type === 'cooling')
   return tents.reduce((best, tent) =>
     dist(worker.position, tent.position) < dist(worker.position, best.position) ? tent : best
   )
@@ -462,7 +470,7 @@ function MapLoader() {
 
 // ── Legend ────────────────────────────────────────────────────────
 
-function Legend() {
+function Legend({ weatherLayers }: { weatherLayers: Record<WeatherLayerKey, boolean> }) {
   return (
     <div className="absolute bottom-5 right-5 z-10 bg-white/90 backdrop-blur-sm rounded-xl border border-gray-200 shadow-lg px-3 py-2.5 flex flex-col gap-1.5">
       <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Legend</p>
@@ -486,6 +494,7 @@ function Legend() {
           <span className="text-[11px] text-gray-600">{label}</span>
         </div>
       ))}
+      <WeatherLegendSection layers={weatherLayers} />
     </div>
   )
 }
@@ -509,6 +518,21 @@ export default function LiveMapPage() {
   const [selectedInfra, setSelectedInfra]   = useState<Infra | null>(null)
   const [activeRoute, setActiveRoute]       = useState<ActiveRoute | null>(null)
   const [toasts, setToasts]                 = useState<Toast[]>([])
+
+  // Weather layers (dust & visibility share the grid fill, so they're exclusive)
+  const [wxLayers, setWxLayers] = useState<Record<WeatherLayerKey, boolean>>({ dust: false, wind: false, visibility: false })
+  const [wxHour, setWxHour]     = useState(0)
+  const mapRef = useRef<google.maps.Map | null>(null)
+  const anyWeather = wxLayers.dust || wxLayers.wind || wxLayers.visibility
+
+  function toggleWeather(key: WeatherLayerKey) {
+    setWxLayers(prev => {
+      const next = { ...prev, [key]: !prev[key] }
+      if (key === 'dust' && next.dust) next.visibility = false
+      if (key === 'visibility' && next.visibility) next.dust = false
+      return next
+    })
+  }
 
   // Hover tooltip state
   const [hoveredItem, setHoveredItem] = useState<HoverItem | null>(null)
@@ -536,7 +560,7 @@ export default function LiveMapPage() {
   }
 
   function handleRouteToCooling(worker: Worker) {
-    const tent = nearestCoolingTent(worker)
+    const tent = nearestCoolingTent(worker, INFRA)
     setActiveRoute({ from: worker.position, to: tent.position, tentName: tent.name })
     addToast(`Routing ${worker.name.split(' ')[0]} → ${tent.name}`, 'success')
     setSelectedWorker(null)
@@ -579,7 +603,28 @@ export default function LiveMapPage() {
   }, [isLoaded])
 
   const activeSite = SITE_CONFIG[selectedSiteId]
-  const siteCenter: google.maps.LatLngLiteral = { lat: activeSite.lat, lng: activeSite.lng }
+  // Memoised so the map doesn't snap back to the centre on every re-render
+  const siteCenter = useMemo<google.maps.LatLngLiteral>(
+    () => ({ lat: activeSite.lat, lng: activeSite.lng }),
+    [activeSite.lat, activeSite.lng],
+  )
+
+  const { grid: wxGrid, loading: wxLoading, error: wxError } = useWeatherGrid(activeSite, anyWeather)
+
+  // Zoom out to the regional view when weather layers are on, back in when off
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (anyWeather) {
+      if ((map.getZoom() ?? 16) > 11) map.setZoom(10)
+    } else {
+      map.setZoom(16)
+      map.panTo(siteCenter)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anyWeather])
+
+  useEffect(() => { setWxHour(0) }, [selectedSiteId])
 
   const { workers: WORKERS, infra: INFRA } = useMemo(
     () => generateSiteData(activeSite.lat, activeSite.lng),
@@ -615,7 +660,14 @@ export default function LiveMapPage() {
           }}
           onClick={onMapClick}
           onMouseMove={handleMapMouseMove}
+          onLoad={map => { mapRef.current = map }}
+          onUnmount={() => { mapRef.current = null }}
         >
+          {/* Weather layers */}
+          {anyWeather && wxGrid && (
+            <WeatherOverlay grid={wxGrid} hourIdx={wxHour} layers={wxLayers} />
+          )}
+
           {/* Heat Zone */}
           <Circle
             center={siteCenter}
@@ -772,6 +824,19 @@ export default function LiveMapPage() {
             <FilterToggle label="Medical"   icon={<Building2 className="w-3 h-3" />} active={filters.medical}   color="#DC2626" onClick={() => toggleFilter('medical')}   />
             <FilterToggle label="Cooling"   icon={<Wind      className="w-3 h-3" />} active={filters.cooling}   color="#1D4ED8" onClick={() => toggleFilter('cooling')}   />
           </div>
+
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-3 mb-2">Weather Layers</p>
+          <div className="flex flex-wrap gap-1.5">
+            <FilterToggle label="Dust / PM10" icon={<CloudFog className="w-3 h-3" />} active={wxLayers.dust}       color="#C2410C" onClick={() => toggleWeather('dust')}       />
+            <FilterToggle label="Wind"        icon={<Wind     className="w-3 h-3" />} active={wxLayers.wind}       color="#0284C7" onClick={() => toggleWeather('wind')}       />
+            <FilterToggle label="Visibility"  icon={<Eye      className="w-3 h-3" />} active={wxLayers.visibility} color="#475569" onClick={() => toggleWeather('visibility')} />
+          </div>
+        </div>
+
+        {/* Site weather */}
+        <div className="px-3 pb-3 -mt-1">
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Site Weather</p>
+          <SiteWeatherSummary siteId={selectedSiteId} />
         </div>
 
         {/* Active route indicator */}
@@ -812,7 +877,18 @@ export default function LiveMapPage() {
       )}
 
       {/* ── Legend ────────────────────────────────────────── */}
-      <Legend />
+      <Legend weatherLayers={wxLayers} />
+
+      {/* ── Weather forecast slider ───────────────────────── */}
+      {anyWeather && (
+        <WeatherTimeSlider
+          times={wxGrid?.times ?? []}
+          hourIdx={wxHour}
+          onChange={setWxHour}
+          loading={wxLoading}
+          error={wxError}
+        />
+      )}
 
       {/* ── Toasts ────────────────────────────────────────── */}
       <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2 pointer-events-none">

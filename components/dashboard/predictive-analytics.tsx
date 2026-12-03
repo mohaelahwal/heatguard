@@ -12,6 +12,8 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import { TrendingDown, Wind, Loader2 } from 'lucide-react'
+import { cached, fetchSiteWeather } from '@/lib/weather/open-meteo'
+import { SITES, DEFAULT_SITE_ID } from '@/lib/weather/sites'
 
 /* ── Types ──────────────────────────────────────────────────────── */
 interface HourlyPoint {
@@ -30,42 +32,17 @@ function workerEfficiency(tempC: number, humidity: number): number {
   return Math.round(Math.max(20, 100 - drop))
 }
 
-/* ── Open-Meteo fetcher (Dubai) ─────────────────────────────────── */
+/* ── Open-Meteo fetcher (site location, shared cache) ──────────── */
 async function fetchForecast(): Promise<HourlyPoint[]> {
-  const url =
-    'https://api.open-meteo.com/v1/forecast' +
-    '?latitude=25.2048&longitude=55.2708' +
-    '&hourly=temperature_2m,relative_humidity_2m' +
-    '&forecast_days=1' +
-    '&timezone=Asia%2FDubai'
+  const site = SITES[DEFAULT_SITE_ID]
+  const { hourly } = await cached(`site:${site.id}`, () => fetchSiteWeather(site.lat, site.lng))
 
-  const res = await fetch(url, { next: { revalidate: 900 } })
-  if (!res.ok) throw new Error('Open-Meteo fetch failed')
-
-  const json = await res.json()
-  const { time, temperature_2m, relative_humidity_2m } = json.hourly as {
-    time: string[]
-    temperature_2m: number[]
-    relative_humidity_2m: number[]
-  }
-
-  // Current hour index
-  const nowHour = new Date().getHours()
-  const startIdx = time.findIndex(t => {
-    const h = new Date(t).getHours()
-    return h >= nowHour
-  })
-  const from = startIdx === -1 ? 0 : startIdx
-
-  return time.slice(from, from + 12).map((t, i) => {
-    const idx   = from + i
-    const temp  = Math.round(temperature_2m[idx] * 10) / 10
-    const hum   = relative_humidity_2m[idx]
-    const label = new Date(t).toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      hour12: true,
-      timeZone: 'Asia/Dubai',
-    })
+  // `hourly` already starts at the current site-local hour
+  return hourly.slice(0, 12).map(p => {
+    const temp  = Math.round(p.tempC * 10) / 10
+    const hum   = p.humidity
+    const h24   = Number(p.time.slice(11, 13))
+    const label = `${h24 % 12 || 12} ${h24 < 12 ? 'AM' : 'PM'}`
     return {
       hour:       label,
       temp,
@@ -149,7 +126,7 @@ export function PredictiveAnalyticsCard() {
             Weather &amp; Efficiency Forecast
           </h2>
           <p className="text-[11px] text-gray-400 mt-0.5 whitespace-nowrap">
-            Next 12 hrs · Dubai · Open-Meteo
+            Next 12 hrs · Palm Jebel Ali · Open-Meteo
           </p>
         </div>
 

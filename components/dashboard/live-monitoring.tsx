@@ -1,8 +1,12 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { Activity, Coffee, Bell } from 'lucide-react'
+import { Activity, Coffee, Bell, Users, CloudSun } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { SiteConditions } from '@/components/dashboard/site-conditions'
+import { useSiteWeather } from '@/lib/weather/use-site-weather'
+import { assessActivities, worst } from '@/lib/weather/assess'
 
 const ALERTS = [
   {
@@ -59,10 +63,18 @@ function Avatar({ initials, severity }: { initials: string; severity: keyof type
   )
 }
 
+type Tab = 'workforce' | 'weather'
+
 export function LiveMonitoringCard() {
+  const [tab, setTab] = useState<Tab>('workforce')
+
+  // Flag the Weather tab when any activity is restricted right now
+  const { data: weather } = useSiteWeather()
+  const weatherStatus = weather ? worst(assessActivities(weather.current).map(a => a.status)) : 'go'
+
   return (
     <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 flex flex-col gap-5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-bold text-gray-900">Live Monitoring</h3>
         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#00D15A]">
           <span className="w-2 h-2 rounded-full bg-[#00D15A] animate-pulse" />
@@ -70,6 +82,32 @@ export function LiveMonitoringCard() {
         </span>
       </div>
 
+      {/* Tabs */}
+      <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 -mt-1" role="tablist">
+        {([
+          { id: 'workforce', label: 'Workforce',       icon: Users },
+          { id: 'weather',   label: 'Site Conditions', icon: CloudSun },
+        ] as const).map(t => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              'flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all',
+              tab === t.id ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700',
+            )}
+          >
+            <t.icon className="w-3.5 h-3.5" />
+            {t.label}
+            {t.id === 'weather' && weatherStatus !== 'go' && (
+              <span className={cn('w-1.5 h-1.5 rounded-full', weatherStatus === 'stop' ? 'bg-red-500' : 'bg-amber-500')} />
+            )}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'weather' ? <SiteConditions /> : (<>
       {/* Counters */}
       <div className="grid grid-cols-3 gap-3">
         <div className="bg-slate-50 rounded-2xl p-3 text-center">
@@ -123,6 +161,7 @@ export function LiveMonitoringCard() {
           })}
         </div>
       </div>
+      </>)}
     </div>
   )
 }
