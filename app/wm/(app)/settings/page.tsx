@@ -1,0 +1,71 @@
+'use client'
+
+import { useState } from 'react'
+import { RotateCcw, Video, SlidersHorizontal, Volume2, Check } from 'lucide-react'
+import { useWm, type WmSettings } from '@/lib/wm/context'
+import { CAMERAS, type Thresholds } from '@/lib/wm/config'
+import { Card } from '@/components/wm/ui'
+
+const FIELDS: { key: keyof Thresholds; label: string; unit: string; help: string }[] = [
+  { key: 'visStop', label: 'Journey STOP below', unit: 'm', help: 'No vehicle movement when visibility ahead is below this.' },
+  { key: 'visGo', label: 'Journey GO at/above', unit: 'm', help: 'Between STOP and GO: convoy, lights, ≤ 20 km/h.' },
+  { key: 'craneGustCaution', label: 'Crane caution gusts', unit: 'km/h', help: 'Monitor lifts above this.' },
+  { key: 'craneGustStop', label: 'Crane stop gusts', unit: 'km/h', help: 'Suspend lifting above this.' },
+  { key: 'dustCaution', label: 'Dust caution', unit: 'µg/m³', help: 'Masks advised.' },
+  { key: 'dustStop', label: 'Dust high', unit: 'µg/m³', help: 'FFP2 masks, limit exposure.' },
+]
+
+const VOICES: WmSettings['voice'][] = ['alloy', 'verse', 'sage', 'coral']
+
+export default function SettingsPage() {
+  const { settings, updateSettings, resetSettings } = useWm()
+  const [urls, setUrls] = useState<Record<string, string>>(settings.cameraUrls)
+  const [saved, setSaved] = useState(false)
+
+  return (
+    <div className="space-y-5 max-w-5xl">
+      <Card title={<span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Decision limits</span>} subtitle="Applied instantly to journeys, alerts, PAGA suggestions and the AI assistant"
+        action={<button onClick={() => { resetSettings(); setUrls({}) }} className="text-[12px] font-semibold text-gray-500 flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" /> Reset all</button>}>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {FIELDS.map(f => (
+            <label key={f.key} className="rounded-2xl bg-slate-50 p-3.5 block">
+              <span className="text-[12px] font-bold text-gray-900">{f.label}</span>
+              <div className="mt-1.5 flex items-center gap-2">
+                <input type="number" min={0} value={settings.thresholds[f.key]}
+                  onChange={e => updateSettings({ thresholds: { ...settings.thresholds, [f.key]: Number(e.target.value) } })}
+                  className="w-28 h-9 rounded-xl border border-gray-200 bg-white px-3 text-[13px] font-semibold" />
+                <span className="text-[12px] text-gray-400">{f.unit}</span>
+              </div>
+              <span className="block text-[11px] text-gray-400 mt-1.5">{f.help}</span>
+            </label>
+          ))}
+        </div>
+      </Card>
+
+      <Card title={<span className="flex items-center gap-2"><Video className="w-4 h-4" /> CCTV streams</span>}
+        subtitle="Paste a stream link per camera: HLS (.m3u8), MP4/WebM, or YouTube live. Leave empty for the simulated feed. Saved in this browser.">
+        <div className="space-y-2">
+          {CAMERAS.map(c => (
+            <div key={c.id} className="grid md:grid-cols-[220px_1fr] items-center gap-2">
+              <p className="text-[12px]"><b>{c.id}</b> · {c.name}</p>
+              <input value={urls[c.id] ?? ''} onChange={e => setUrls(u => ({ ...u, [c.id]: e.target.value.trim() }))} placeholder="https://…/stream.m3u8"
+                className="h-9 rounded-xl border border-gray-200 px-3 text-[12.5px]" />
+            </div>
+          ))}
+        </div>
+        <button onClick={() => { updateSettings({ cameraUrls: Object.fromEntries(Object.entries(urls).filter(([, v]) => v)) }); setSaved(true); setTimeout(() => setSaved(false), 1500) }}
+          className="mt-4 h-10 px-4 rounded-xl bg-[#0C2A1F] text-white text-[12.5px] font-bold flex items-center gap-2">{saved ? <><Check className="w-4 h-4" /> Saved</> : 'Save streams'}</button>
+        <p className="mt-2 text-[11px] text-gray-400">Plant RTSP cameras need an RTSP → HLS gateway to play in a browser.</p>
+      </Card>
+
+      <Card title={<span className="flex items-center gap-2"><Volume2 className="w-4 h-4" /> AI voice</span>} subtitle="Voice used for spoken AI replies and PAGA previews">
+        <div className="flex flex-wrap gap-2">
+          {VOICES.map(v => (
+            <button key={v} onClick={() => updateSettings({ voice: v })}
+              className={`h-9 px-4 rounded-xl text-[12.5px] font-semibold capitalize ${settings.voice === v ? 'bg-[#00D15A] text-[#0C2A1F]' : 'bg-slate-100 text-gray-600'}`}>{v}</button>
+          ))}
+        </div>
+      </Card>
+    </div>
+  )
+}

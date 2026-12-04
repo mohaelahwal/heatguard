@@ -2,9 +2,10 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from '@/lib/types/database'
 import type { UserRole } from '@/lib/types/database'
+import { verifySession, WM_COOKIE } from '@/lib/wm/session'
 
 // Routes that don't require authentication
-const PUBLIC_ROUTES = ['/', '/login', '/signup', '/register', '/auth/callback', '/auth/demo-signout', '/api/send-demo', '/api/hq', '/requests', '/trial-expired']
+const PUBLIC_ROUTES = ['/', '/login', '/signup', '/register', '/auth/callback', '/auth/demo-signout', '/api/send-demo', '/api/hq', '/requests', '/trial-expired', '/manifest.json']
 
 // Role-based access: which roles can access which path prefixes
 const ROLE_ACCESS: Record<string, UserRole[]> = {
@@ -12,8 +13,53 @@ const ROLE_ACCESS: Record<string, UserRole[]> = {
   '/app':       ['worker', 'nurse'],
 }
 
+/* ── Heatguard Weather Monitoring ─────────────────────────────────────
+   Served at wm.heatguard.ae (clean URLs) and at /wm on any host.
+   Own login + signed session cookie, independent of the HeatGuard dashboard.
+─────────────────────────────────────────────────────────────────────── */
+async function wmGuard(request: NextRequest, isWmHost: boolean) {
+  const { pathname } = request.nextUrl
+
+  let appPath = pathname
+  if (isWmHost && !pathname.startsWith('/wm') && !pathname.startsWith('/api/')) {
+    appPath = pathname === '/' ? '/wm' : `/wm${pathname}`
+  }
+  const isApi = appPath.startsWith('/api/')
+  if (isWmHost && isApi && !appPath.startsWith('/api/wm/')) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  }
+
+  const isLogin = appPath === '/wm/login'
+  const session = await verifySession(request.cookies.get(WM_COOKIE)?.value)
+
+  if (!session && !isLogin) {
+    if (isApi) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const url = request.nextUrl.clone()
+    url.pathname = isWmHost ? '/login' : '/wm/login'
+    url.search = ''
+    return NextResponse.redirect(url)
+  }
+  if (session && isLogin && request.method === 'GET') {
+    const url = request.nextUrl.clone()
+    url.pathname = isWmHost ? '/' : '/wm'
+    return NextResponse.redirect(url)
+  }
+
+  if (appPath !== pathname) {
+    const url = request.nextUrl.clone()
+    url.pathname = appPath
+    return NextResponse.rewrite(url)
+  }
+  return NextResponse.next()
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  const isWmHost = (request.headers.get('host') ?? '').startsWith('wm.')
+  if (isWmHost || pathname === '/wm' || pathname.startsWith('/wm/') || pathname.startsWith('/api/wm/')) {
+    return wmGuard(request, isWmHost)
+  }
 
   /* ── Super Admin (/hq) guard ──────────────────────────────────────
      Completely independent of Supabase auth — uses its own cookie.

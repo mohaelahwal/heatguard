@@ -138,3 +138,23 @@
     border-radius: 2px;
   }
 }
+
+/* ── Heatguard Weather Monitoring ─────────────────────────────── */
+@keyframes wm-dust-drift {
+  from { background-position: 0% 0%, 100% 100%, 50% 50%; }
+  to   { background-position: 100% 60%, 0% 30%, 50% 50%; }
+}
+.wm-dust {
+  background-image:
+    radial-gradient(ellipse at center, rgba(214, 170, 110, 0.32), transparent 60%),
+    radial-gradient(ellipse at center, rgba(214, 170, 110, 0.22), transparent 60%),
+    radial-gradient(circle at 50% 50%, rgba(0, 209, 90, 0.08), transparent 60%);
+  background-repeat: no-repeat;
+  background-size: 140% 120%, 120% 140%, 100% 100%;
+  animation: wm-dust-drift 30s ease-in-out infinite alternate;
+}
+@keyframes wm-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.wm-fade-up { animation: wm-fade-up 0.6s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .wm-dust, .wm-fade-up { animation: none; }
+}

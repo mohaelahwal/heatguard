@@ -1,0 +1,330 @@
+/* ──────────────────────────────────────────────────────────────────
+   Builds the complete monitoring state for one hour:
+   stations → TWL → routes → cameras → alerts → PAGA / access actions.
+   Pure & deterministic: same inputs ⇒ same output (client and server).
+────────────────────────────────────────────────────────────────── */
+import {
+  STATIONS, CAMERAS, ROUTES, MUSTER_POINTS, STALE_AFTER_MIN,
+  DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS,
+  type Thresholds, type TwlZone, type ZoneControl, type SensorKey,
+} from './config'
+import { wetBulb, estimateGlobe, twl, twlZone, visibilityFromDust, ZONE_RANK, compass, formatVis } from './physics'
+import { stormAt, stormPhase, STORM } from './storm'
+import type { BaseHour } from './weather'
+
+export type Mode = 'live' | 'storm' | 'heat'
+export type Decision = 'go' | 'caution' | 'stop'
+
+export interface StationReading {
+  id: string; name: string; area: string; model: string; sensors: SensorKey[]
+  eastKm: number; northKm: number
+  ta: number; rh: number; twb: number; tg: number; tgEstimated: boolean
+  windKmh: number; gustKmh: number; windDir: number; pressure: number; solar: number
+  visM: number; dust: number
+  twl: number; zone: TwlZone
+  stale: boolean; lastSeenMin: number
+}
+
+export interface RouteStatus {
+  id: string; name: string; from: string; to: string; km: number
+  minVisM: number; decision: Decision; limiting: string; clearsInH: number | null
+}
+
+export interface CameraStatus { id: string; name: string; route: string; facing: string; visM: number; dust: number; decision: Decision }
+
+export type Severity = 'critical' | 'warning' | 'info'
+
+export interface Alert {
+  id: string
+  severity: Severity
+  category: 'TWL' | 'Visibility' | 'Wind' | 'Dust' | 'Comms' | 'Storm'
+  title: string
+  detail: string
+  paga?: { zone: string; en: string; ar: string }
+  access?: { action: string; target: string }
+}
+
+export interface MusterStatus { id: string; name: string; status: 'upwind' | 'crosswind' | 'downwind' }
+
+export interface Snapshot {
+  hour: number
+  time: string
+  mode: Mode
+  stations: StationReading[]
+  plant: {
+    ta: number; rh: number; windKmh: number; gustKmh: number; windDir: number
+    minTwl: number; worstZone: TwlZone; minVisM: number; maxDust: number
+    online: number; total: number
+  }
+  routes: RouteStatus[]
+  cameras: CameraStatus[]
+  alerts: Alert[]
+  muster: MusterStatus[]
+  storm: ReturnType<typeof stormPhase> | null
+}
+
+/* deterministic pseudo-random per id */
+function seeded(id: string, salt: number): number {
+  let h = 2166136261 ^ salt
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619)
+  return ((h >>> 0) % 10000) / 10000
+}
+
+export function decisionForVis(visM: number, t: Thresholds): Decision {
+  if (visM < t.visStop) return 'stop'
+  if (visM < t.visGo) return 'caution'
+  return 'go'
+}
+
+function pointWeather(base: BaseHour, h: number, mode: Mode, eastKm: number, northKm: number, id: string) {
+  const r1 = seeded(id, 1), r2 = seeded(id, 2), r3 = seeded(id, 3)
+  const remote = Math.hypot(eastKm, northKm) > 2
+  let ta = base.ta + (remote ? 0.3 + r1 * 1.1 : r1 * 0.5)
+  let rh = Math.max(3, base.rh - (remote ? 1 + r2 * 3 : r2))
+  let windKmh = base.windKmh * (0.85 + r3 * 0.35)
+  let gustKmh = base.gustKmh * (0.85 + r3 * 0.35)
+  let windDir = (base.windDir + (r1 - 0.5) * 20 + 360) % 360
+  let solar = base.solar
+  let dust = (base.dust ?? 80) * (0.9 + r2 * 0.4)
+  let visM = Math.min(base.visM ?? 20000, visibilityFromDust(dust))
+
+  if (mode === 'storm') {
+    const s = stormAt(eastKm, northKm, h)
+    dust = Math.max(dust, s.dust * (0.92 + r1 * 0.16))
+    visM = Math.min(visM, visibilityFromDust(dust))
+    if (s.windKmh != null) windKmh = s.windKmh * (0.9 + r3 * 0.2)
+    if (s.gustKmh != null) gustKmh = s.gustKmh * (0.9 + r3 * 0.2)
+    if (s.windDir != null) windDir = (s.windDir + (r2 - 0.5) * 16 + 360) % 360
+    ta += s.dTa
+    rh = Math.min(100, rh + s.dRh)
+    solar *= s.solarFactor
+  }
+  return { ta, rh, windKmh, gustKmh, windDir, solar, dust, visM }
+}
+
+export function computeSnapshot(
+  baseHours: BaseHour[],
+  hour: number,
+  mode: Mode,
+  thresholds: Thresholds = DEFAULT_THRESHOLDS,
+  zones: Record<TwlZone, ZoneControl> = DEFAULT_ZONE_CONTROLS,
+  withClearance = true,
+): Snapshot {
+  const h = Math.max(0, Math.min(baseHours.length - 1, hour))
+  const base = baseHours[h]
+
+  const stations: StationReading[] = STATIONS.map(st => {
+    const w = pointWeather(base, h, mode, st.eastKm, st.northKm, st.id)
+    const tgEstimated = !st.sensors.includes('globe')
+    const tg = estimateGlobe(w.ta, st.sensors.includes('solar') ? w.solar : w.solar * 0.95, w.windKmh / 3.6)
+    const value = twl({ ta: w.ta, rh: w.rh, windMs: w.windKmh / 3.6, tg })
+    return {
+      id: st.id, name: st.name, area: st.area, model: st.model, sensors: st.sensors,
+      eastKm: st.eastKm, northKm: st.northKm,
+      ta: round1(w.ta), rh: Math.round(w.rh), twb: round1(wetBulb(w.ta, w.rh)), tg: round1(tg), tgEstimated,
+      windKmh: Math.round(w.windKmh), gustKmh: Math.round(w.gustKmh), windDir: Math.round(w.windDir),
+      pressure: Math.round(base.pressure), solar: Math.round(w.solar),
+      visM: Math.round(w.visM), dust: Math.round(w.dust),
+      twl: value, zone: twlZone(value, zones),
+      stale: st.lastSeenMin > STALE_AFTER_MIN, lastSeenMin: st.lastSeenMin,
+    }
+  })
+
+  const plantSt = stations.filter(s => s.area === 'Main plant')
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+  const live = stations.filter(s => !s.stale)
+  const worst = live.reduce((a, b) => (ZONE_RANK[b.zone] > ZONE_RANK[a.zone] || (b.zone === a.zone && b.twl < a.twl) ? b : a))
+  const plant = {
+    ta: round1(avg(plantSt.map(s => s.ta))),
+    rh: Math.round(avg(plantSt.map(s => s.rh))),
+    windKmh: Math.round(avg(plantSt.map(s => s.windKmh))),
+    gustKmh: Math.max(...plantSt.map(s => s.gustKmh)),
+    windDir: plantSt[0].windDir,
+    minTwl: worst.twl,
+    worstZone: worst.zone,
+    minVisM: Math.min(...live.map(s => s.visM)),
+    maxDust: Math.max(...live.map(s => s.dust)),
+    online: live.length,
+    total: stations.length,
+  }
+
+  const cameras: CameraStatus[] = CAMERAS.map(c => {
+    const w = pointWeather(base, h, mode, c.eastKm, c.northKm, c.id)
+    return { id: c.id, name: c.name, route: c.route, facing: c.facing, visM: Math.round(w.visM), dust: Math.round(w.dust), decision: decisionForVis(w.visM, thresholds) }
+  })
+
+  const routeVis = (snapStations: StationReading[], snapCams: CameraStatus[], routeId: string) => {
+    const r = ROUTES.find(x => x.id === routeId)!
+    const pts = [
+      ...snapStations.filter(s => r.stations.includes(s.id) && !s.stale).map(s => ({ name: s.id, vis: s.visM })),
+      ...snapCams.filter(c => r.cameras.includes(c.id)).map(c => ({ name: c.id, vis: c.visM })),
+    ]
+    return pts.reduce((a, b) => (b.vis <= a.vis ? b : a), { name: '—', vis: 20001 })
+  }
+
+  const futures = new Map<number, Snapshot>()
+  const futureAt = (k: number) => {
+    if (!futures.has(k)) futures.set(k, computeSnapshot(baseHours, k, mode, thresholds, zones, false))
+    return futures.get(k)!
+  }
+
+  const routes: RouteStatus[] = ROUTES.map(r => {
+    const lim = routeVis(stations, cameras, r.id)
+    const decision = decisionForVis(lim.vis, thresholds)
+    let clearsInH: number | null = null
+    if (withClearance && decision !== 'go') {
+      for (let k = h + 1; k < baseHours.length; k++) {
+        const future = futureAt(k)
+        if (decisionForVis(routeVis(future.stations, future.cameras, r.id).vis, thresholds) === 'go') { clearsInH = k - h; break }
+      }
+    }
+    return { id: r.id, name: r.name, from: r.from, to: r.to, km: r.km, minVisM: lim.vis, decision, limiting: lim.name, clearsInH }
+  })
+
+  /* H2S muster guidance from the plant wind direction */
+  const downwind = (plant.windDir + 180) % 360
+  const muster: MusterStatus[] = MUSTER_POINTS.map(m => {
+    const bearing = (Math.atan2(m.eastKm, m.northKm) * 180) / Math.PI
+    const diff = Math.abs((((bearing - downwind) % 360) + 540) % 360 - 180)
+    return { id: m.id, name: m.name, status: diff < 60 ? 'downwind' : diff < 120 ? 'crosswind' : 'upwind' }
+  })
+
+  const storm = mode === 'storm' ? stormPhase(h) : null
+  const alerts = buildAlerts({ stations, routes, plant, storm, thresholds })
+
+  return { hour: h, time: base.time, mode, stations, plant, routes, cameras, alerts, muster, storm }
+}
+
+/* ── Alerts + PAGA (EN/AR) + access-control suggestions ─────────── */
+
+function buildAlerts(p: {
+  stations: StationReading[]; routes: RouteStatus[]
+  plant: Snapshot['plant']; storm: Snapshot['storm']; thresholds: Thresholds
+}): Alert[] {
+  const out: Alert[] = []
+  const t = p.thresholds
+
+  for (const s of p.stations) {
+    if (s.stale) {
+      out.push({ id: `comms-${s.id}`, severity: 'warning', category: 'Comms', title: `${s.id} offline`, detail: `No data for ${s.lastSeenMin} min — ${s.model}. Excluded from decisions until restored.` })
+      continue
+    }
+    if (s.zone === 'withdrawal') {
+      out.push({
+        id: `twl-w-${s.id}`, severity: 'critical', category: 'TWL',
+        title: `${s.id} · TWL ${s.twl} W/m² — Withdrawal`,
+        detail: `${s.name}: stop routine outdoor work; essential tasks only under heat-stress permit.`,
+        paga: {
+          zone: s.id,
+          en: `Attention all personnel at ${s.id}. The thermal work limit has reached withdrawal level. Stop routine outdoor work and move to a cooled shelter. Drink water now.`,
+          ar: `انتباه لجميع العاملين في ${s.id}. وصل حد العمل الحراري إلى مستوى الانسحاب. أوقفوا الأعمال الخارجية الروتينية وتوجهوا إلى مكان مكيّف. اشربوا الماء الآن.`,
+        },
+        access: { action: 'Restrict entry to heat-stress permit holders', target: `${s.id} work area` },
+      })
+    } else if (s.zone === 'buffer') {
+      out.push({
+        id: `twl-b-${s.id}`, severity: 'warning', category: 'TWL',
+        title: `${s.id} · TWL ${s.twl} W/m² — Buffer`,
+        detail: `${s.name}: 30/30 work-rest, buddy system, 1 L water per hour.`,
+        paga: {
+          zone: s.id,
+          en: `Attention ${s.id}. Heat stress is high. Follow thirty-thirty work-rest cycles, work in pairs and drink one litre of water per hour.`,
+          ar: `انتباه ${s.id}. الإجهاد الحراري مرتفع. التزموا بدورات عمل وراحة ثلاثين دقيقة لكل منهما، واعملوا في أزواج، واشربوا لتراً من الماء كل ساعة.`,
+        },
+      })
+    }
+  }
+
+  for (const r of p.routes) {
+    if (r.decision === 'stop') {
+      out.push({
+        id: `vis-s-${r.id}`, severity: 'critical', category: 'Visibility',
+        title: `Journey STOP · ${r.name}`,
+        detail: `Visibility ${formatVis(r.minVisM)} at ${r.limiting} (limit ${t.visStop} m). No departures${r.clearsInH ? ` — expected to clear in ~${r.clearsInH} h` : ''}.`,
+        paga: {
+          zone: 'All drivers',
+          en: `Attention all drivers. Visibility on the ${r.name} is below ${t.visStop} metres. All vehicle movement is suspended. Vehicles en route stop at the nearest safe refuge and report by radio.`,
+          ar: `انتباه لجميع السائقين. مدى الرؤية على طريق ${r.id} أقل من ${t.visStop} أمتار. تم إيقاف جميع تحركات المركبات. على المركبات في الطريق التوقف في أقرب ملجأ آمن والإبلاغ عبر اللاسلكي.`,
+        },
+        access: { action: 'Hold vehicle exit barrier', target: r.id === 'MAR' ? 'Main gate exit lane' : `Gate to ${r.to}` },
+      })
+    } else if (r.decision === 'caution') {
+      out.push({
+        id: `vis-c-${r.id}`, severity: 'warning', category: 'Visibility',
+        title: `Journey CAUTION · ${r.name}`,
+        detail: `Visibility ${formatVis(r.minVisM)} at ${r.limiting}. Convoy only, headlights on, max 20 km/h.`,
+        paga: {
+          zone: 'All drivers',
+          en: `Attention drivers. Reduced visibility on the ${r.name}. Travel in convoy only, headlights on, maximum twenty kilometres per hour.`,
+          ar: `انتباه للسائقين. انخفاض مدى الرؤية على طريق ${r.id}. التنقل ضمن قافلة فقط، مع تشغيل المصابيح الأمامية، وبسرعة لا تتجاوز عشرين كيلومتراً في الساعة.`,
+        },
+      })
+    }
+  }
+
+  if (p.plant.gustKmh >= t.craneGustStop) {
+    out.push({
+      id: 'wind-crane', severity: 'critical', category: 'Wind',
+      title: `Gusts ${p.plant.gustKmh} km/h — lifting suspended`,
+      detail: `Above crane limit ${t.craneGustStop} km/h. Secure loads and loose materials.`,
+      paga: {
+        zone: 'Main plant',
+        en: 'Attention lifting crews. Wind gusts exceed the crane limit. Suspend all lifting operations and secure loose materials.',
+        ar: 'انتباه لفرق الرفع. تجاوزت هبات الرياح الحد المسموح للرافعات. أوقفوا جميع عمليات الرفع وقوموا بتأمين المواد السائبة.',
+      },
+    })
+  } else if (p.plant.gustKmh >= t.craneGustCaution) {
+    out.push({ id: 'wind-crane-c', severity: 'warning', category: 'Wind', title: `Gusts ${p.plant.gustKmh} km/h — monitor lifts`, detail: `Approaching crane limit ${t.craneGustStop} km/h.` })
+  }
+
+  if (p.plant.maxDust >= t.dustStop) {
+    out.push({
+      id: 'dust-high', severity: 'warning', category: 'Dust',
+      title: `Airborne dust ${p.plant.maxDust.toLocaleString()} µg/m³`,
+      detail: 'FFP2 masks and goggles outdoors; limit exposure time.',
+      paga: {
+        zone: 'Plant-wide',
+        en: 'Attention all personnel. Very high airborne dust. Wear dust masks and goggles outdoors and limit time outside.',
+        ar: 'انتباه لجميع العاملين. نسبة الغبار في الهواء مرتفعة جداً. ارتدوا الكمامات والنظارات الواقية في الأماكن المفتوحة وقللوا مدة البقاء في الخارج.',
+      },
+    })
+  }
+
+  if (p.storm && p.storm.phase === 'approaching' && p.storm.etaHours != null) {
+    const n = Math.max(1, Math.round(p.storm.etaHours))
+    out.push({
+      id: 'storm-eta', severity: n <= 2 ? 'critical' : 'warning', category: 'Storm',
+      title: `Dust storm ETA ${p.storm.etaHours.toFixed(1)} h`,
+      detail: `Front ${p.storm.frontKm} km NW moving SE at ${STORM.speedKmh} km/h. Complete outdoor tasks, secure materials, plan journeys.`,
+      paga: {
+        zone: 'Plant-wide',
+        en: `Attention all personnel. A dust storm is expected to reach the plant in about ${n} hour${n > 1 ? 's' : ''}. Secure loose materials, prepare dust masks and plan to complete outdoor tasks.`,
+        ar: `انتباه لجميع العاملين. من المتوقع وصول عاصفة ترابية إلى المصنع خلال ${n} ساعات تقريباً. قوموا بتأمين المواد السائبة، وجهزوا الكمامات، وخططوا لإنهاء الأعمال الخارجية.`,
+      },
+    })
+  }
+
+  const rank: Record<Severity, number> = { critical: 0, warning: 1, info: 2 }
+  return out.sort((a, b) => rank[a.severity] - rank[b.severity])
+}
+
+function round1(x: number) { return Math.round(x * 10) / 10 }
+
+/** Compact text summary for the AI assistant. */
+export function snapshotSummary(s: Snapshot, label: string): string {
+  const st = s.stations.map(x =>
+    `${x.id} (${x.area}${x.stale ? ', OFFLINE' : ''}): Ta ${x.ta}°C RH ${x.rh}% Twb ${x.twb} Tg ${x.tg}${x.tgEstimated ? ' est.' : ''} wind ${x.windKmh} km/h from ${compass(x.windDir)} gust ${x.gustKmh} vis ${formatVis(x.visM)} dust ${x.dust} TWL ${x.twl} ${x.zone.toUpperCase()}`,
+  ).join('\n')
+  const routes = s.routes.map(r => `${r.id} ${r.name}: ${r.decision.toUpperCase()} (min vis ${formatVis(r.minVisM)} at ${r.limiting}${r.clearsInH ? `, clears in ~${r.clearsInH} h` : ''})`).join('\n')
+  const alerts = s.alerts.map(a => `[${a.severity}] ${a.title} — ${a.detail}`).join('\n') || 'none'
+  const muster = s.muster.map(m => `${m.name}: ${m.status}`).join(', ')
+  return `${label} · ${s.time} (site time) · mode ${s.mode.toUpperCase()}${s.storm ? ` · storm: ${s.storm.label}` : ''}
+PLANT: Ta ${s.plant.ta}°C RH ${s.plant.rh}% wind ${s.plant.windKmh} km/h from ${compass(s.plant.windDir)} gust ${s.plant.gustKmh} · worst TWL ${s.plant.minTwl} (${s.plant.worstZone}) · min vis ${formatVis(s.plant.minVisM)} · max dust ${s.plant.maxDust} µg/m³ · stations online ${s.plant.online}/${s.plant.total}
+STATIONS:
+${st}
+ROUTES:
+${routes}
+H2S MUSTER (wind-based): ${muster}
+ALERTS:
+${alerts}`
+}

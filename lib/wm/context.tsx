@@ -1,0 +1,150 @@
+'use client'
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, type Thresholds, type TwlZone, type ZoneControl } from './config'
+import { computeSnapshot, type Decision, type Mode, type Snapshot } from './snapshot'
+import { fetchBaseForecast, heatwaveBase, syntheticBase, type BaseHour } from './weather'
+import { STORM } from './storm'
+
+const HOURS = 72
+
+export interface WmSettings {
+  thresholds: Thresholds
+  zones: Record<TwlZone, ZoneControl>
+  cameraUrls: Record<string, string>
+  voice: 'alloy' | 'verse' | 'sage' | 'coral'
+}
+
+const DEFAULT_SETTINGS: WmSettings = {
+  thresholds: DEFAULT_THRESHOLDS,
+  zones: DEFAULT_ZONE_CONTROLS,
+  cameraUrls: {},
+  voice: 'alloy',
+}
+
+interface Ctx {
+  mode: Mode
+  setMode: (m: Mode) => void
+  hour: number
+  setHour: (h: number) => void
+  maxHour: number
+  playing: boolean
+  setPlaying: (p: boolean) => void
+  base: BaseHour[] | null
+  liveError: string | null
+  snapshot: Snapshot | null
+  snapshotAt: (h: number) => Snapshot | null
+  /** worst journey decision + snapshot-lite per hour, for strips/charts */
+  strip: { decision: Decision; snap: Snapshot }[]
+  settings: WmSettings
+  updateSettings: (patch: Partial<WmSettings>) => void
+  resetSettings: () => void
+}
+
+const WmContext = createContext<Ctx | null>(null)
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback
+  } catch { return fallback }
+}
+function save(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage unavailable */ }
+}
+
+export function WmProvider({ children }: { children: ReactNode }) {
+  const [mode, setModeState] = useState<Mode>('storm')
+  const [hour, setHourState] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [live, setLive] = useState<BaseHour[] | null>(null)
+  const [liveError, setLiveError] = useState<string | null>(null)
+  const [settings, setSettings] = useState<WmSettings>(DEFAULT_SETTINGS)
+
+  // restore per-viewer preferences
+  useEffect(() => {
+    const prefs = load<{ mode: Mode }>('wm:prefs', { mode: 'storm' })
+    if (prefs.mode === 'live' || prefs.mode === 'storm' || prefs.mode === 'heat') setModeState(prefs.mode)
+    setSettings(load('wm:settings', DEFAULT_SETTINGS))
+  }, [])
+
+  // live forecast for the site, refreshed every 15 min
+  useEffect(() => {
+    let alive = true
+    const get = () => fetchBaseForecast(HOURS)
+      .then(b => { if (alive) { setLive(b); setLiveError(null) } })
+      .catch(e => { if (alive) { setLiveError(String(e?.message ?? e)); setLive(prev => prev ?? syntheticBase(HOURS)) } })
+    get()
+    const t = setInterval(get, 15 * 60e3)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+
+  const base = useMemo<BaseHour[] | null>(() => {
+    if (mode === 'heat') return heatwaveBase(HOURS)
+    return live
+  }, [mode, live])
+
+  const maxHour = mode === 'storm' ? STORM.hours : HOURS - 1
+
+  const setMode = useCallback((m: Mode) => {
+    setModeState(m)
+    setHourState(m === 'heat' ? 10 : 0)
+    setPlaying(false)
+    save('wm:prefs', { mode: m })
+  }, [])
+
+  const setHour = useCallback((h: number) => setHourState(Math.max(0, Math.min(maxHour, Math.round(h)))), [maxHour])
+
+  // timeline playback
+  useEffect(() => {
+    if (!playing) return
+    const t = setInterval(() => setHourState(h => (h >= maxHour ? 0 : h + 1)), 900)
+    return () => clearInterval(t)
+  }, [playing, maxHour])
+
+  const snapshotAt = useCallback(
+    (h: number) => (base ? computeSnapshot(base, h, mode, settings.thresholds, settings.zones) : null),
+    [base, mode, settings.thresholds, settings.zones],
+  )
+  const snapshot = useMemo(() => snapshotAt(hour), [snapshotAt, hour])
+
+  const strip = useMemo(() => {
+    if (!base) return []
+    return Array.from({ length: maxHour + 1 }, (_, i) => {
+      const snap = computeSnapshot(base, i, mode, settings.thresholds, settings.zones, false)
+      const decision: Decision = snap.routes.some(r => r.decision === 'stop') ? 'stop'
+        : snap.routes.some(r => r.decision === 'caution') ? 'caution' : 'go'
+      return { decision, snap }
+    })
+  }, [base, mode, maxHour, settings.thresholds, settings.zones])
+
+  const updateSettings = useCallback((patch: Partial<WmSettings>) => {
+    setSettings(prev => {
+      const next = { ...prev, ...patch }
+      save('wm:settings', next)
+      return next
+    })
+  }, [])
+  const resetSettings = useCallback(() => { setSettings(DEFAULT_SETTINGS); save('wm:settings', DEFAULT_SETTINGS) }, [])
+
+  return (
+    <WmContext.Provider value={{
+      mode, setMode, hour, setHour, maxHour, playing, setPlaying,
+      base, liveError, snapshot, snapshotAt, strip, settings, updateSettings, resetSettings,
+    }}>
+      {children}
+    </WmContext.Provider>
+  )
+}
+
+export function useWm() {
+  const ctx = useContext(WmContext)
+  if (!ctx) throw new Error('useWm must be used inside <WmProvider>')
+  return ctx
+}
+
+export const MODE_LABEL: Record<Mode, string> = {
+  live:  'Live',
+  storm: 'Scenario · Shamal dust storm',
+  heat:  'Scenario · Summer heatwave',
+}
