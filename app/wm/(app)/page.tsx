@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Box, Map as MapIcon, Play, Eye, CloudFog, Wind, Thermometer, RadioTower, Siren, Sparkles,
   ShieldAlert, ArrowUp, ChevronRight, RotateCw,
@@ -40,7 +40,11 @@ export default function CommandCenter() {
   const [view, setView] = useState<View>('twin')
   const [introKey, setIntroKey] = useState(0)
   const [showH2S, setShowH2S] = useState(false)
-  const [fade, setFade] = useState(false)
+  const [mapIntroKey, setMapIntroKey] = useState(0)
+  // map stays mounted (fading out) for a moment after the intro so the twin dissolves in underneath
+  const [leaving, setLeaving] = useState(false)
+  // the twin is mounted under the map shortly before hand-off so it is already rendered (no blank frame)
+  const [prewarm, setPrewarm] = useState(false)
 
   // play the cinematic intro once per browser session
   useEffect(() => {
@@ -49,14 +53,26 @@ export default function CommandCenter() {
     if (!seen) setView('intro')
   }, [])
 
+  useEffect(() => {
+    if (view !== 'intro') return
+    setPrewarm(false)
+    const t = setTimeout(() => setPrewarm(true), 4500)
+    return () => clearTimeout(t)
+  }, [view, mapIntroKey])
+
+  const viewRef = useRef(view)
+  viewRef.current = view
   function introDone() {
+    if (viewRef.current !== 'intro') return // skip button + timer can both fire
+    viewRef.current = 'twin'
     try { sessionStorage.setItem('wm:intro', '1') } catch { /* ignore */ }
-    setFade(true)
+    setPrewarm(true)
+    setIntroKey(k => k + 1) // restarts the twin's camera glide
+    setLeaving(true)
     setView('twin')
-    setIntroKey(k => k + 1)
-    setTimeout(() => setFade(false), 900)
+    setTimeout(() => setLeaving(false), 900)
   }
-  function replayIntro() { setView('intro'); setIntroKey(k => k + 1) }
+  function replayIntro() { setView('intro'); setMapIntroKey(k => k + 1) }
 
   if (!s) {
     return <div className="h-[calc(100vh-56px)] bg-[#0C2A1F] flex items-center justify-center text-white/70 text-sm">Loading site conditions…</div>
@@ -76,18 +92,22 @@ export default function CommandCenter() {
     <div>
       {/* ─── HERO ─────────────────────────────────────────────── */}
       <section className="relative h-[calc(100vh-56px)] min-h-[640px] bg-[#0C2A1F] overflow-hidden">
-        {(view === 'intro' || view === 'region') && (
-          <RegionMap snap={s} intro={view === 'intro'} introKey={introKey} onIntroDone={introDone} interactive={view === 'region'} />
-        )}
-        {view === 'twin' && (
-          <div className="absolute inset-0">
+        {(view === 'twin' || (view === 'intro' && prewarm)) && (
+          // hidden (but still rendering) while pre-warming, so its labels don't show over the map
+          <div className={cn('absolute inset-0', view === 'intro' && 'invisible')}>
             <PlantScene snap={s} introKey={introKey} showH2S={showH2S} autoRotate={false} />
           </div>
         )}
-        <div className={cn('pointer-events-none absolute inset-0 bg-[#0C2A1F] transition-opacity duration-700', fade ? 'opacity-100' : 'opacity-0')} />
+        {(view === 'intro' || view === 'region' || leaving) && (
+          // above the twin's labels and the overlay cards while it dissolves away
+          <div className={cn('absolute inset-0 transition-opacity', view === 'region' ? 'z-10' : 'z-[35]',
+            'duration-[850ms] ease-out', leaving ? 'opacity-0 pointer-events-none' : 'opacity-100')}>
+            <RegionMap snap={s} intro={view === 'intro' || leaving} introKey={mapIntroKey} onIntroDone={introDone} interactive={view === 'region'} />
+          </div>
+        )}
 
         {view === 'intro' ? (
-          <button onClick={introDone} className="absolute bottom-6 right-6 text-[12px] font-semibold text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full px-4 py-2 backdrop-blur">
+          <button onClick={introDone} className="absolute z-40 bottom-6 right-6 text-[12px] font-semibold text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-full px-4 py-2 backdrop-blur">
             Skip intro →
           </button>
         ) : (

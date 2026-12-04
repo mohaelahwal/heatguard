@@ -43,12 +43,12 @@ export default function SettingsPage() {
       </Card>
 
       <Card title={<span className="flex items-center gap-2"><Video className="w-4 h-4" /> CCTV streams</span>}
-        subtitle="Paste a stream link per camera: HLS (.m3u8), MP4/WebM, or YouTube live. Leave empty for the simulated feed. Saved in this browser.">
+        subtitle="Paste a stream link per camera: HLS (.m3u8), MP4/WebM, YouTube or Vimeo. Leave empty to use the demo clips (dust clip when visibility is below the GO limit, clear-view clip otherwise). Type “sim” for the procedural feed. Saved in this browser.">
         <div className="space-y-2">
           {CAMERAS.map(c => (
             <div key={c.id} className="grid md:grid-cols-[220px_1fr] items-center gap-2">
               <p className="text-[12px]"><b>{c.id}</b> · {c.name}</p>
-              <input value={urls[c.id] ?? ''} onChange={e => setUrls(u => ({ ...u, [c.id]: e.target.value.trim() }))} placeholder="https://…/stream.m3u8"
+              <input value={urls[c.id] ?? ''} onChange={e => setUrls(u => ({ ...u, [c.id]: e.target.value.trim() }))} placeholder="Demo clip (auto) — or https://…/stream.m3u8"
                 className="h-9 rounded-xl border border-gray-200 px-3 text-[12.5px]" />
             </div>
           ))}

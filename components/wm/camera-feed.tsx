@@ -4,18 +4,31 @@ import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import type { CameraStatus } from '@/lib/wm/snapshot'
 import { formatVis } from '@/lib/wm/physics'
+import { demoClip } from '@/lib/wm/config'
 import { DecisionPill } from './ui'
 
-function kind(url: string): 'hls' | 'youtube' | 'video' | 'iframe' {
+type Kind = 'hls' | 'youtube' | 'vimeo' | 'video' | 'iframe' | 'sim'
+
+function kind(url: string): Kind {
+  if (url === 'sim') return 'sim'
   if (/\.m3u8(\?|$)/i.test(url)) return 'hls'
   if (/youtube\.com|youtu\.be/i.test(url)) return 'youtube'
+  if (/vimeo\.com/i.test(url)) return 'vimeo'
   if (/\.(mp4|webm|ogg|mov)(\?|$)/i.test(url)) return 'video'
   return 'iframe'
 }
 
-function youtubeEmbed(url: string): string {
+/** muted, looping, chrome-less embeds. `seed` staggers start points so cameras sharing a clip don't look identical. */
+function youtubeEmbed(url: string, seed: number): string {
   const id = url.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/)?.[1]
-  return id ? `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1` : url
+  if (!id) return url
+  const start = (seed * 7) % 40
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&modestbranding=1&cc_load_policy=0&start=${start}`
+}
+function vimeoEmbed(url: string, seed: number): string {
+  const id = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1]
+  if (!id) return url
+  return `https://player.vimeo.com/video/${id}?background=1&autoplay=1&loop=1&muted=1&autopause=0&dnt=1#t=${(seed * 5) % 20}s`
 }
 
 function HlsVideo({ url }: { url: string }) {
@@ -128,15 +141,22 @@ export function CameraFeed({ cam, url, time, night, className, large = false, mi
   cam: CameraStatus; url?: string; time: string; night: boolean; className?: string; large?: boolean; mini?: boolean; onClick?: () => void
 }) {
   const seed = Number(cam.id.replace(/\D/g, '')) || 1
-  const k = url ? kind(url) : null
+  // no stream configured → demo footage that matches the conditions (dust clip below the GO limit)
+  const demo = !url
+  const src = url || demoClip(cam.id, cam.decision !== 'go')
+  const k = kind(src)
   return (
     <div className={cn('relative overflow-hidden rounded-2xl bg-black aspect-video group', onClick && 'cursor-pointer', className)} onClick={onClick}>
-      {!url && <SimulatedFeed visM={cam.visM} seed={seed} night={night} />}
-      {k === 'hls' && <HlsVideo url={url!} />}
-      {k === 'video' && <video src={url} className="absolute inset-0 w-full h-full object-cover" autoPlay muted playsInline loop />}
-      {(k === 'youtube' || k === 'iframe') && (
-        <iframe src={k === 'youtube' ? youtubeEmbed(url!) : url} className="absolute inset-0 w-full h-full pointer-events-none" allow="autoplay; encrypted-media" title={cam.name} />
+      {k === 'sim' && <SimulatedFeed visM={cam.visM} seed={seed} night={night} />}
+      {k === 'hls' && <HlsVideo url={src} />}
+      {k === 'video' && <video src={src} className="absolute inset-0 w-full h-full object-cover" autoPlay muted playsInline loop />}
+      {(k === 'youtube' || k === 'vimeo' || k === 'iframe') && (
+        <iframe key={src} src={k === 'youtube' ? youtubeEmbed(src, seed) : k === 'vimeo' ? vimeoEmbed(src, seed) : src}
+          // slight over-scale crops the players' edge chrome; pointer-events off so clicks open our modal
+          className={cn('absolute inset-0 w-full h-full pointer-events-none border-0', k === 'youtube' && 'scale-[1.22]', k === 'vimeo' && 'scale-[1.04]')}
+          allow="autoplay; encrypted-media; picture-in-picture" loading="lazy" title={cam.name} />
       )}
+      {night && k !== 'sim' && <div className="absolute inset-0 bg-[#0B1422]/35 pointer-events-none" />}
 
       {/* overlay */}
       <div className="absolute inset-x-0 top-0 p-2.5 flex items-start justify-between bg-gradient-to-b from-black/60 to-transparent">
@@ -150,7 +170,7 @@ export function CameraFeed({ cam, url, time, night, className, large = false, mi
       </div>
       <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent">
         <p className="text-white text-[11px]"><span className="text-white/60">Visibility</span> <b className={large ? 'text-lg' : ''}>{formatVis(cam.visM)}</b></p>
-        {!url && <span className="text-[8.5px] font-bold tracking-wider text-amber-300/90 bg-black/40 px-1.5 py-0.5 rounded">{mini ? 'SIM' : 'SIMULATED FEED'}</span>}
+        {(demo || k === 'sim') && <span className="text-[8.5px] font-bold tracking-wider text-amber-300/90 bg-black/40 px-1.5 py-0.5 rounded">{mini ? 'DEMO' : k === 'sim' ? 'SIMULATED FEED' : 'DEMO CLIP'}</span>}
       </div>
     </div>
   )

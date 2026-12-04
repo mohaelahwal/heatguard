@@ -93,6 +93,68 @@ export const CAMERAS: Camera[] = [
   { id: 'CAM-08', name: 'Sulphur yard',           route: 'PLT', eastKm:  0.6, northKm: -0.6, facing: 'Loading area' },
 ]
 
+/* ── Demo CCTV footage (used until real stream URLs are set in Settings)
+   A camera shows a dust/storm clip while its visibility is below the
+   GO limit, and the clear-view clip otherwise. All play muted + looped. */
+
+export const CCTV_DUST_CLIPS = [
+  'https://www.youtube.com/watch?v=doar3KwwbgQ',
+  'https://vimeo.com/3406083',
+  'https://www.youtube.com/watch?v=V3dpP5Am3OU',
+  // 'https://vimeo.com/10499896' — owner's privacy settings block embedding ("cannot be played here")
+]
+export const CCTV_CLEAR_CLIPS = [
+  'https://www.youtube.com/watch?v=zrb8E7tPIR0',
+]
+
+/** default (demo) clip for a camera, chosen by whether its view is dusty */
+export function demoClip(cameraId: string, dusty: boolean): string {
+  const n = Number(cameraId.replace(/\D/g, '')) || 1
+  const pool = dusty ? CCTV_DUST_CLIPS : CCTV_CLEAR_CLIPS
+  return pool[(n - 1) % pool.length]
+}
+
+/* ── Road network (km from plant centre; east, north) ───────────────
+   Each route = trunk road + spurs to individual pads. Shared by the
+   region map and the 3D twin so both show the same roads.          */
+
+export const ROAD_NETWORK: Record<string, [number, number][][]> = {
+  MAR: [[[0, 0.68], [0.05, 2.2], [0.1, 3.6], [0.4, 6.0], [0.3, 9.0], [0.55, 11.5], [0.8, 14]]],
+  CMP: [[[0.86, 0], [1.8, 0.3], [2.5, 0.6], [3.3, 0.55], [4.0, 0.4]]],
+  WPN: [
+    [[0.1, 3.6], [0.7, 4.5], [1.05, 5.8], [1.25, 7.6], [1.4, 9.2], [1.5, 10.5]],
+    [[1.05, 5.8], [-0.4, 6.3], [-2.0, 7.0], [-3.5, 8.0]],
+    [[1.3, 8.0], [2.8, 8.0], [4.4, 7.6], [6.0, 7.0]],
+  ],
+  WPS: [
+    [[0, -0.68], [0.3, -2.2], [1.0, -3.8], [2.0, -5.0], [2.9, -6.6], [3.5, -7.9], [4.0, -9.0]],
+    [[2.0, -5.0], [3.8, -4.6], [6.2, -3.7], [8.5, -3.0]],
+    [[3.1, -7.0], [1.8, -8.4], [0.0, -9.9], [-2.0, -11.0]],
+  ],
+  WPW: [
+    [[-0.86, 0], [-2.0, 0.15], [-3.5, 0.05], [-5.0, 0.0], [-6.6, 0.35], [-8.2, 0.75], [-11.0, 1.0]],
+    [[-5.0, 0.0], [-5.9, -1.6], [-6.9, -3.4], [-8.0, -5.0]],
+    [[-7.0, 0.45], [-7.5, 2.3], [-8.0, 4.4], [-8.5, 6.5]],
+  ],
+}
+
+/** Catmull-Rom smoothing so roads read as curves, not straight spokes */
+export function smoothPath(pts: [number, number][], perSeg = 6): [number, number][] {
+  if (pts.length < 3) return pts
+  const out: [number, number][] = []
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]
+    for (let s = 0; s < perSeg; s++) {
+      const t = s / perSeg, t2 = t * t, t3 = t2 * t
+      const f = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])])
+    }
+  }
+  out.push(pts[pts.length - 1])
+  return out
+}
+
 /* ── Journey routes ─────────────────────────────────────────────── */
 
 export interface Route {

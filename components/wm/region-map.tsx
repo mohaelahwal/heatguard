@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import maplibregl, { type GeoJSONSource, type Map as MLMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { ABU_DHABI_CITY, ROUTES, SITE, STATIONS, kmFromSite, offset, DEFAULT_ZONE_CONTROLS } from '@/lib/wm/config'
+import { ABU_DHABI_CITY, ROUTES, ROAD_NETWORK, SITE, kmFromSite, offset, smoothPath, DEFAULT_ZONE_CONTROLS } from '@/lib/wm/config'
 import { stormAt, behindFront, STORM } from '@/lib/wm/storm'
 import type { Snapshot } from '@/lib/wm/snapshot'
 import { cached, fetchWeatherGrid, type WeatherGrid } from '@/lib/weather/open-meteo'
@@ -87,26 +87,39 @@ function stationsFC(snap: Snapshot): FC {
 }
 
 function routesFC(snap: Snapshot): FC {
-  const st = (id: string) => STATIONS.find(s => s.id === id)!
+  // draw MAR last so the shared trunk shows the main road's status
+  const order = [...ROUTES].sort((a, b) => (a.id === 'MAR' ? 1 : 0) - (b.id === 'MAR' ? 1 : 0))
   return {
     type: 'FeatureCollection',
-    features: ROUTES.map(r => {
-      const pts = r.id === 'MAR' ? [[0, 0], [0.3, 6], [0.8, 14]] : r.id === 'CMP' ? [[0, 0], [4, 0.4]] : [[0, 0], ...r.stations.map(id => [st(id).eastKm, st(id).northKm])]
+    features: order.map(r => {
       const status = snap.routes.find(x => x.id === r.id)!
       return {
         type: 'Feature',
-        properties: { color: DECISION_STYLE[status.decision].hex },
-        geometry: { type: 'LineString', coordinates: pts.map(([e, n]) => { const p = offset(e, n); return [p.lng, p.lat] }) },
+        properties: { color: DECISION_STYLE[status.decision].hex, trunk: 1 },
+        geometry: {
+          type: 'MultiLineString',
+          coordinates: (ROAD_NETWORK[r.id] ?? []).map(path =>
+            smoothPath(path).map(([e, n]) => { const p = offset(e, n); return [p.lng, p.lat] })),
+        },
       }
     }),
   }
 }
 
+/** plant fence outline so the roads visibly start at the gates */
+function plantFC(): FC {
+  const ring = [[-0.86, -0.68], [0.86, -0.68], [0.86, 0.68], [-0.86, 0.68], [-0.86, -0.68]]
+    .map(([e, n]) => { const p = offset(e, n); return [p.lng, p.lat] })
+  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }] }
+}
+
 const CAPTIONS = [
   { t: 0,    title: 'United Arab Emirates', sub: 'Heatguard Weather Monitoring' },
-  { t: 2600, title: 'Abu Dhabi', sub: 'Emirate & capital' },
-  { t: 6400, title: 'Al Dhafra Region', sub: 'Desert Gas Plant · 13 weather stations' },
+  { t: 2100, title: 'Abu Dhabi', sub: 'Emirate & capital' },
+  { t: 4900, title: 'Al Dhafra Region', sub: 'Desert Gas Plant · 13 weather stations' },
 ]
+/** when the map hands over to the 3D twin (ms) — the twin cross-fades in as the map lands */
+export const INTRO_HANDOFF_MS = 7900
 
 export default function RegionMap({ snap, intro, introKey, onIntroDone, interactive, focus = 'region' }: {
   snap: Snapshot; intro: boolean; introKey: number; onIntroDone: () => void; interactive: boolean; focus?: 'region' | 'site'
@@ -148,15 +161,21 @@ export default function RegionMap({ snap, intro, introKey, onIntroDone, interact
       m.addLayer({ id: 'front', type: 'line', source: 'front', paint: { 'line-color': '#FFB15C', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } })
       m.addSource('wind', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       m.addLayer({ id: 'wind', type: 'line', source: 'wind', paint: { 'line-color': '#9FE8C2', 'line-width': 1.4, 'line-opacity': 0.75 } })
+      m.addSource('plant', { type: 'geojson', data: plantFC() })
+      m.addLayer({ id: 'plant-fill', type: 'fill', source: 'plant', paint: { 'fill-color': '#00D15A', 'fill-opacity': 0.12 } })
+      m.addLayer({ id: 'plant-line', type: 'line', source: 'plant', paint: { 'line-color': '#00D15A', 'line-width': 1.5, 'line-opacity': 0.8 } })
       m.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-      m.addLayer({ id: 'routes', type: 'line', source: 'routes', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 3.5 } })
+      // dark casing under the coloured line makes them read as roads
+      m.addLayer({ id: 'routes-casing', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0C2A1F', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 3, 11, 7] } })
+      m.addLayer({ id: 'routes', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 1.6, 11, 3.6] } })
       m.addSource('stations', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       m.addLayer({ id: 'stations', type: 'circle', source: 'stations', paint: { 'circle-radius': 6, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
       m.addLayer({ id: 'station-labels', type: 'symbol', source: 'stations', minzoom: 9.5, layout: { 'text-field': ['get', 'id'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-offset': [0, 1.3] }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#0C2A1F', 'text-halo-width': 1.5 } })
 
       const dot = document.createElement('div')
       dot.innerHTML = '<span style="position:absolute;inset:-14px;border-radius:9999px;background:rgba(0,209,90,.25);animation:ping 1.6s cubic-bezier(0,0,.2,1) infinite"></span><span style="position:relative;display:block;width:14px;height:14px;border-radius:9999px;background:#00D15A;border:3px solid #fff;box-shadow:0 0 0 2px #0C2A1F"></span>'
-      dot.style.position = 'relative'
+      // fixed size; don't override maplibre's absolute positioning (an inline position:relative stretched it full-width)
+      dot.style.width = '14px'; dot.style.height = '14px'
       new maplibregl.Marker({ element: dot }).setLngLat([SITE.lng, SITE.lat]).addTo(m)
       const city = document.createElement('div')
       city.innerHTML = '<span style="display:block;width:8px;height:8px;border-radius:9999px;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)"></span>'
@@ -193,9 +212,10 @@ export default function RegionMap({ snap, intro, introKey, onIntroDone, interact
     const run = () => {
       m.jumpTo({ center: [54.3, 24.2], zoom: 5.4, pitch: 0, bearing: 0 })
       CAPTIONS.forEach((c, i) => timers.push(setTimeout(() => !cancelled && setCaption(i), c.t)))
-      timers.push(setTimeout(() => !cancelled && m.flyTo({ center: [ABU_DHABI_CITY.lng, ABU_DHABI_CITY.lat], zoom: 9.2, pitch: 40, bearing: -10, duration: 3400, curve: 1.3, essential: true }), 900))
-      timers.push(setTimeout(() => !cancelled && m.flyTo({ center: [SITE.lng, SITE.lat], zoom: 12.6, pitch: 62, bearing: -35, duration: 4600, curve: 1.7, essential: true }), 4800))
-      timers.push(setTimeout(() => { if (!cancelled) { setCaption(-1); onIntroDone() } }, 10200))
+      // continuous motion: each flight starts as the previous one lands (no hold)
+      timers.push(setTimeout(() => !cancelled && m.flyTo({ center: [ABU_DHABI_CITY.lng, ABU_DHABI_CITY.lat], zoom: 9.2, pitch: 40, bearing: -10, duration: 3000, curve: 1.3, essential: true }), 600))
+      timers.push(setTimeout(() => !cancelled && m.flyTo({ center: [SITE.lng, SITE.lat], zoom: 13.2, pitch: 55, bearing: 0, duration: 4400, curve: 1.6, essential: true }), 3600))
+      timers.push(setTimeout(() => { if (!cancelled) onIntroDone() }, INTRO_HANDOFF_MS))
     }
     run()
     return () => { cancelled = true; timers.forEach(clearTimeout) }
@@ -229,7 +249,8 @@ export default function RegionMap({ snap, intro, introKey, onIntroDone, interact
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0C2A1F]/40 via-transparent to-[#0C2A1F]/60" />
       {intro && caption >= 0 && (
         <div className="pointer-events-none absolute inset-x-0 top-[30%] flex justify-center">
-          <div key={caption} className="text-center wm-fade-up">
+          <div key={caption} className="text-center wm-caption"
+            style={{ animationDuration: `${((CAPTIONS[caption + 1]?.t ?? INTRO_HANDOFF_MS) - CAPTIONS[caption].t) / 1000}s` }}>
             <p className="text-[#00D15A] text-[12px] font-bold uppercase tracking-[0.35em]">{CAPTIONS[caption].sub}</p>
             <p className="text-white text-4xl md:text-6xl font-bold mt-2 drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]">{CAPTIONS[caption].title}</p>
           </div>
