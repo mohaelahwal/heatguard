@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import {
   Box, Map as MapIcon, Play, Eye, CloudFog, Wind, Thermometer, RadioTower, Siren, Sparkles,
-  ShieldAlert, ArrowUp, ChevronRight, RotateCw,
+  ShieldAlert, ArrowUp, ChevronRight, RotateCw, Video,
 } from 'lucide-react'
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Tooltip, ReferenceLine, CartesianGrid } from 'recharts'
 import { cn } from '@/lib/utils'
@@ -15,6 +15,7 @@ import { compass, formatVis } from '@/lib/wm/physics'
 import { Card, DecisionPill, SeverityPill, Timeline, ZonePill, DECISION_STYLE, timeLabel } from '@/components/wm/ui'
 import { CameraFeed } from '@/components/wm/camera-feed'
 import { askWm } from '@/components/wm/ai-dock'
+import { RouteCctvModal } from '@/components/wm/route-cctv'
 
 const PlantScene = dynamic(() => import('@/components/wm/plant-scene'), { ssr: false })
 const RegionMap = dynamic(() => import('@/components/wm/region-map'), { ssr: false })
@@ -40,6 +41,7 @@ export default function CommandCenter() {
   const [view, setView] = useState<View>('twin')
   const [introKey, setIntroKey] = useState(0)
   const [showH2S, setShowH2S] = useState(false)
+  const [cctvRoute, setCctvRoute] = useState<string | null>(null)
   const [mapIntroKey, setMapIntroKey] = useState(0)
   // map stays mounted (fading out) for a moment after the intro so the twin dissolves in underneath
   const [leaving, setLeaving] = useState(false)
@@ -90,6 +92,7 @@ export default function CommandCenter() {
 
   return (
     <div>
+      {cctvRoute && <RouteCctvModal routeId={cctvRoute} onClose={() => setCctvRoute(null)} />}
       {/* ─── HERO ─────────────────────────────────────────────── */}
       <section className="relative h-[calc(100vh-56px)] min-h-[640px] bg-[#0C2A1F] overflow-hidden">
         {(view === 'twin' || (view === 'intro' && prewarm)) && (
@@ -169,13 +172,17 @@ export default function CommandCenter() {
               </div>
               <div className="space-y-1.5">
                 {s.routes.map(r => (
-                  <div key={r.id} className="flex items-center gap-2 rounded-xl bg-white/5 px-2.5 py-2">
+                  <button key={r.id} onClick={() => setCctvRoute(r.id)} title="View route camera"
+                    className="group w-full text-left flex items-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 px-2.5 py-2 transition-colors">
                     <div className="flex-1 min-w-0">
                       <p className="text-[12px] font-semibold truncate">{r.name}</p>
-                      <p className="text-[10px] text-white/50">vis {formatVis(r.minVisM)}{r.clearsInH ? ` · clears ~${r.clearsInH} h` : ''}</p>
+                      <p className="text-[10px] text-white/50 flex items-center gap-1">
+                        <Video className="w-3 h-3 text-white/40 group-hover:text-[#00D15A]" />
+                        vis {formatVis(r.minVisM)}{r.clearsInH ? ` · clears ~${r.clearsInH} h` : ''}
+                      </p>
                     </div>
                     <DecisionPill d={r.decision} />
-                  </div>
+                  </button>
                 ))}
               </div>
               <button onClick={() => askWm('Which journeys can go now, which must wait, and when will they clear?')}
