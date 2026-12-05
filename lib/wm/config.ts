@@ -104,7 +104,11 @@ export const CCTV_DUST_CLIPS = [
   // 'https://vimeo.com/10499896' — owner's privacy settings block embedding ("cannot be played here")
 ]
 export const CCTV_CLEAR_CLIPS = [
+  // direct MP4s first: they start fastest and have no player controls (540p renditions, ~3-4 MB)
+  'https://videos.pond5.com/land-drilling-rig-oman-desert-footage-063170518_main_xxl.mp4',
+  'https://videos.pexels.com/video-files/17516669/17516669-sd_960_540_30fps.mp4',
   'https://www.youtube.com/watch?v=zrb8E7tPIR0',
+  'https://videos.pexels.com/video-files/26736801/11996989_960_540_30fps.mp4',
 ]
 
 /** default (demo) clip for a camera, chosen by whether its view is dusty */

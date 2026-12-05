@@ -23,7 +23,7 @@ function youtubeEmbed(url: string, seed: number): string {
   const id = url.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/)?.[1]
   if (!id) return url
   const start = (seed * 7) % 40
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&modestbranding=1&cc_load_policy=0&start=${start}`
+  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&modestbranding=1&cc_load_policy=0&start=${start}&enablejsapi=1&origin=${encodeURIComponent(typeof window !== 'undefined' ? window.location.origin : '')}`
 }
 function vimeoEmbed(url: string, seed: number): string {
   const id = url.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1]
@@ -154,6 +154,7 @@ function posterFor(url: string, k: Kind): string | null {
  *  poster instantly → player only once on screen (staggered) → cross-fade when it starts. */
 function LazyEmbed({ src, k, seed, title, posterOnly }: { src: string; k: Kind; seed: number; title: string; posterOnly: boolean }) {
   const box = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
   const [mount, setMount] = useState(false)
   const [ready, setReady] = useState(false)
   const poster = posterFor(src, k)
@@ -171,7 +172,33 @@ function LazyEmbed({ src, k, seed, title, posterOnly }: { src: string; k: Kind; 
     return () => { io.disconnect(); if (t) clearTimeout(t) }
   }, [src, posterOnly, seed])
 
+  // YouTube: keep the poster on top until the player reports PLAYING, so its start-up
+  // overlay (big pause / next / previous buttons) is never visible
+  useEffect(() => {
+    if (k !== 'youtube' || !mount) return
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || typeof e.data !== 'string') return
+      try {
+        const d = JSON.parse(e.data)
+        if (d?.info?.playerState === 1 || (d?.event === 'onStateChange' && d?.info === 1)) setTimeout(() => setReady(true), 400)
+      } catch { /* not a player message */ }
+    }
+    window.addEventListener('message', onMsg)
+    return () => window.removeEventListener('message', onMsg)
+  }, [k, mount])
+
   const embed = k === 'youtube' ? youtubeEmbed(src, seed) : k === 'vimeo' ? vimeoEmbed(src, seed) : src
+  if (k === 'video') {
+    return (
+      <div ref={box} className="absolute inset-0 bg-black">
+        {(mount || posterOnly) && (
+          <video key={src} src={posterOnly ? `${src}#t=1` : src} muted playsInline loop autoPlay={!posterOnly} preload={posterOnly ? 'metadata' : 'auto'}
+            onPlaying={() => setReady(true)} onLoadedData={() => posterOnly && setReady(true)}
+            className={cn('absolute inset-0 w-full h-full object-cover transition-opacity duration-700', ready ? 'opacity-100' : 'opacity-0', posterOnly && 'wm-cam-drift')} />
+        )}
+      </div>
+    )
+  }
   return (
     <div ref={box} className="absolute inset-0">
       {poster && (
@@ -180,9 +207,15 @@ function LazyEmbed({ src, k, seed, title, posterOnly }: { src: string; k: Kind; 
           className={cn('absolute inset-0 w-full h-full object-cover transition-opacity duration-700', k === 'youtube' && 'scale-[1.34]', ready && 'opacity-0', posterOnly && 'wm-cam-drift')} />
       )}
       {mount && !posterOnly && (
-        <iframe key={src} src={embed}
+        <iframe key={src} ref={frame} src={embed}
           // slight over-scale crops the players' edge chrome; pointer-events off so clicks open our modal
-          onLoad={() => setTimeout(() => setReady(true), 900)}
+          onLoad={() => {
+            if (k === 'youtube') {
+              // subscribe to player events; fall back to a timed reveal if the API stays silent
+              frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: seed, channel: 'widget' }), '*')
+              setTimeout(() => setReady(true), 6000)
+            } else setTimeout(() => setReady(true), 900)
+          }}
           className={cn('absolute inset-0 w-full h-full pointer-events-none border-0 transition-opacity duration-700',
             k === 'youtube' && 'scale-[1.22]', k === 'vimeo' && 'scale-[1.04]', ready || !poster ? 'opacity-100' : 'opacity-0')}
           allow="autoplay; encrypted-media; picture-in-picture" title={title} />
@@ -202,8 +235,7 @@ export function CameraFeed({ cam, url, time, night, className, large = false, mi
     <div className={cn('relative overflow-hidden rounded-2xl bg-black aspect-video group', onClick && 'cursor-pointer', className)} onClick={onClick}>
       {k === 'sim' && <SimulatedFeed visM={cam.visM} seed={seed} night={night} />}
       {k === 'hls' && <HlsVideo url={src} />}
-      {k === 'video' && <video src={src} className="absolute inset-0 w-full h-full object-cover" autoPlay muted playsInline loop />}
-      {(k === 'youtube' || k === 'vimeo' || k === 'iframe') && (
+      {(k === 'youtube' || k === 'vimeo' || k === 'iframe' || k === 'video') && (
         // small route-card thumbnails use the poster only; the CCTV wall / pop-ups play the clip
         <LazyEmbed src={src} k={k} seed={seed} title={cam.name} posterOnly={mini} />
       )}
