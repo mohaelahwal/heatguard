@@ -137,7 +137,7 @@ A separate product on the same codebase: a weather, dust, visibility and heat-st
 - **State:** `useWm()` covers mode (live/storm/heat), `hour` over a 7-day horizon (168 h), snapshot, strip and settings.
 - **3D:** `components/wm/plant-scene.tsx` (three + @react-three/fiber/drei). **Maps:** `components/wm/region-map.tsx` (MapLibre + OpenFreeMap, no Google).
 - **Rules:**
-  - No client name or branding.
+  - Branding: the ADNOC logo replaces the HeatGuard mark in the WM sidebar and login (`components/wm/adnoc-logo.tsx`, user decision). Keep the "HeatGuard / Weather Monitoring" text. No other client names in the UI or the AI.
   - No "simulation/demo" wording in the UI or the AI.
   - Location is Abu Dhabi.
   - Push to `main` only when the user says "push".

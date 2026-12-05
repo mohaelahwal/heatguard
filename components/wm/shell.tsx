@@ -8,7 +8,7 @@ import {
   Network, FileText, Settings, LogOut, Menu, X, Bell,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { HeatGuardLogo } from '@/components/HeatGuardLogo'
+import { AdnocLogo } from '@/components/wm/adnoc-logo'
 import { useWm } from '@/lib/wm/context'
 import { logoutWmUser } from '@/lib/actions/wm-auth'
 import { ModeSwitch, Timeline } from './ui'
@@ -53,8 +53,9 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 function Brand() {
   return (
-    <div className="flex items-center gap-2.5 px-5 h-16">
-      <HeatGuardLogo className="w-8 h-8" />
+    <div className="flex items-center gap-3 px-5 h-16">
+      <AdnocLogo className="h-11 w-auto shrink-0 text-white" />
+      <span className="w-px h-8 bg-white/15" aria-hidden />
       <div className="leading-tight">
         <p className="text-white font-bold text-[14px]">HeatGuard</p>
         <p className="text-[#00D15A] text-[10px] font-semibold tracking-wide uppercase">Weather Monitoring</p>

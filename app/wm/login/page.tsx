@@ -2,7 +2,7 @@
 
 import { useFormState, useFormStatus } from 'react-dom'
 import { CloudFog, Eye, Thermometer, Megaphone, Loader2, Lock } from 'lucide-react'
-import { HeatGuardLogo } from '@/components/HeatGuardLogo'
+import { AdnocLogo } from '@/components/wm/adnoc-logo'
 import { loginWmUser, type WmLoginState } from '@/lib/actions/wm-auth'
 
 function Submit() {
@@ -24,8 +24,9 @@ export default function WmLoginPage() {
       <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-[#0C2A1F] p-12 text-white">
         <div className="absolute inset-0 opacity-60 wm-dust" aria-hidden />
         <div className="absolute -bottom-40 -left-40 w-[640px] h-[640px] rounded-full bg-[#00D15A]/10 blur-3xl" aria-hidden />
-        <div className="relative flex items-center gap-3">
-          <HeatGuardLogo className="w-10 h-10" />
+        <div className="relative flex items-center gap-4">
+          <AdnocLogo className="h-16 w-auto shrink-0 text-white" />
+          <span className="w-px h-11 bg-white/15" aria-hidden />
           <div>
             <p className="font-bold text-lg leading-tight">HeatGuard</p>
             <p className="text-[#00D15A] text-[11px] font-semibold uppercase tracking-[0.2em]">Weather Monitoring</p>
@@ -54,8 +55,9 @@ export default function WmLoginPage() {
       {/* Form */}
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
-          <div className="lg:hidden flex items-center gap-2.5 mb-8">
-            <HeatGuardLogo className="w-9 h-9" />
+          <div className="lg:hidden flex items-center gap-3 mb-8">
+            <AdnocLogo className="h-14 w-auto shrink-0 text-[#0C2A1F]" />
+            <span className="w-px h-10 bg-slate-200" aria-hidden />
             <div>
               <p className="font-bold leading-tight">HeatGuard</p>
               <p className="text-[#00A847] text-[10px] font-semibold uppercase tracking-[0.2em]">Weather Monitoring</p>
