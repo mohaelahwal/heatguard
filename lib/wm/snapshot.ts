@@ -40,7 +40,7 @@ export interface Alert {
   category: 'TWL' | 'Visibility' | 'Wind' | 'Dust' | 'Comms' | 'Storm'
   title: string
   detail: string
-  paga?: { zone: string; en: string; ar: string }
+  paga?: { zone: string; en: string; hi: string; ar: string }
   access?: { action: string; target: string }
 }
 
@@ -218,6 +218,7 @@ function buildAlerts(p: {
           zone: s.id,
           en: `Attention all personnel at ${s.id}. The thermal work limit has reached withdrawal level. Stop routine outdoor work and move to a cooled shelter. Drink water now.`,
           ar: `انتباه لجميع العاملين في ${s.id}. وصل حد العمل الحراري إلى مستوى الانسحاب. أوقفوا الأعمال الخارجية الروتينية وتوجهوا إلى مكان مكيّف. اشربوا الماء الآن.`,
+          hi: `${s.id} पर सभी कर्मियों का ध्यान दें। थर्मल वर्क लिमिट निकासी स्तर पर पहुँच गई है। नियमित बाहरी काम बंद करें और ठंडे आश्रय में जाएँ। अभी पानी पिएँ।`,
         },
         access: { action: 'Restrict entry to heat-stress permit holders', target: `${s.id} work area` },
       })
@@ -230,6 +231,7 @@ function buildAlerts(p: {
           zone: s.id,
           en: `Attention ${s.id}. Heat stress is high. Follow thirty-thirty work-rest cycles, work in pairs and drink one litre of water per hour.`,
           ar: `انتباه ${s.id}. الإجهاد الحراري مرتفع. التزموا بدورات عمل وراحة ثلاثين دقيقة لكل منهما، واعملوا في أزواج، واشربوا لتراً من الماء كل ساعة.`,
+          hi: `${s.id} ध्यान दें। गर्मी का तनाव अधिक है। तीस मिनट काम और तीस मिनट आराम के चक्र का पालन करें, जोड़ी में काम करें और हर घंटे एक लीटर पानी पिएँ।`,
         },
       })
     }
@@ -245,6 +247,7 @@ function buildAlerts(p: {
           zone: 'All drivers',
           en: `Attention all drivers. Visibility on the ${r.name} is below ${t.visStop} metres. All vehicle movement is suspended. Vehicles en route stop at the nearest safe refuge and report by radio.`,
           ar: `انتباه لجميع السائقين. مدى الرؤية على طريق ${r.id} أقل من ${t.visStop} أمتار. تم إيقاف جميع تحركات المركبات. على المركبات في الطريق التوقف في أقرب ملجأ آمن والإبلاغ عبر اللاسلكي.`,
+          hi: `सभी ड्राइवर ध्यान दें। ${r.id} मार्ग पर दृश्यता ${t.visStop} मीटर से कम है। सभी वाहनों की आवाजाही रोक दी गई है। रास्ते में मौजूद वाहन निकटतम सुरक्षित स्थान पर रुकें और रेडियो से सूचना दें।`,
         },
         access: { action: 'Hold vehicle exit barrier', target: r.id === 'MAR' ? 'Main gate exit lane' : `Gate to ${r.to}` },
       })
@@ -257,6 +260,7 @@ function buildAlerts(p: {
           zone: 'All drivers',
           en: `Attention drivers. Reduced visibility on the ${r.name}. Travel in convoy only, headlights on, maximum twenty kilometres per hour.`,
           ar: `انتباه للسائقين. انخفاض مدى الرؤية على طريق ${r.id}. التنقل ضمن قافلة فقط، مع تشغيل المصابيح الأمامية، وبسرعة لا تتجاوز عشرين كيلومتراً في الساعة.`,
+          hi: `ड्राइवर ध्यान दें। ${r.id} मार्ग पर दृश्यता कम है। केवल काफ़िले में चलें, हेडलाइट चालू रखें, अधिकतम गति बीस किलोमीटर प्रति घंटा।`,
         },
       })
     }
@@ -271,6 +275,7 @@ function buildAlerts(p: {
         zone: 'Main plant',
         en: 'Attention lifting crews. Wind gusts exceed the crane limit. Suspend all lifting operations and secure loose materials.',
         ar: 'انتباه لفرق الرفع. تجاوزت هبات الرياح الحد المسموح للرافعات. أوقفوا جميع عمليات الرفع وقوموا بتأمين المواد السائبة.',
+        hi: 'लिफ्टिंग टीमें ध्यान दें। हवा के झोंके क्रेन की सीमा से अधिक हैं। सभी लिफ्टिंग कार्य रोकें और ढीली सामग्री सुरक्षित करें।',
       },
     })
   } else if (p.plant.gustKmh >= t.craneGustCaution) {
@@ -286,6 +291,7 @@ function buildAlerts(p: {
         zone: 'Plant-wide',
         en: 'Attention all personnel. Very high airborne dust. Wear dust masks and goggles outdoors and limit time outside.',
         ar: 'انتباه لجميع العاملين. نسبة الغبار في الهواء مرتفعة جداً. ارتدوا الكمامات والنظارات الواقية في الأماكن المفتوحة وقللوا مدة البقاء في الخارج.',
+        hi: 'सभी कर्मी ध्यान दें। हवा में धूल बहुत अधिक है। बाहर धूल मास्क और सुरक्षा चश्मा पहनें और बाहर कम समय बिताएँ।',
       },
     })
   }
@@ -300,6 +306,7 @@ function buildAlerts(p: {
         zone: 'Plant-wide',
         en: `Attention all personnel. A dust storm is expected to reach the plant in about ${n} hour${n > 1 ? 's' : ''}. Secure loose materials, prepare dust masks and plan to complete outdoor tasks.`,
         ar: `انتباه لجميع العاملين. من المتوقع وصول عاصفة ترابية إلى المصنع خلال ${n} ساعات تقريباً. قوموا بتأمين المواد السائبة، وجهزوا الكمامات، وخططوا لإنهاء الأعمال الخارجية.`,
+        hi: `सभी कर्मी ध्यान दें। लगभग ${n} घंटे में धूल भरी आँधी प्लांट तक पहुँचने की संभावना है। ढीली सामग्री सुरक्षित करें, धूल मास्क तैयार रखें और बाहरी काम पूरा करने की योजना बनाएँ।`,
       },
     })
   }

@@ -80,7 +80,7 @@ export default function ForecastPage() {
 
   return (
     <div className="space-y-5">
-      <Card title="Predictive outlook" subtitle={`${mode === 'live' ? 'Next 72 h from the live forecast' : 'Storm window'} · worst TWL (green) and lowest visibility (sand) across all stations`}
+      <Card title="Predictive outlook" subtitle={`${mode === 'live' ? 'Next 7 days from the live forecast' : '7-day outlook'} · worst TWL (green) and lowest visibility (sand) across all stations`}
         action={<button onClick={() => askWm('Give me the predictive outlook: when do conditions get worse, how bad, and what should we prepare and when?')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
         <div className="h-[320px]">
           <ResponsiveContainer width="100%" height="100%">
@@ -163,7 +163,7 @@ export default function ForecastPage() {
           {[
             ['Methods', 'Physics first: NWP forecast (ECMWF/GFS blend) → station-level TWL & visibility. Station bias correction learned from the PHD historian (gradient-boosted regression per station). 0–6 h nowcast blends live station trends with the forecast. Dust: CAMS aerosol forecast + front tracking.'],
             ['Data required', 'Historian weather tags per station (≥ 2 summers, 1–10 min), black-globe & visibility sensor data once installed, incident & work-stoppage logs for validation, CCTV-derived visibility labels.'],
-            ['Outputs', 'Hourly TWL zone per station (72 h), journey GO/CAUTION/STOP per route, storm arrival ETA, gust windows for lifting, risk windows & emerging-risk alerts, natural-language briefings via the AI assistant.'],
+            ['Outputs', 'Hourly TWL zone per station (7 days), journey GO/CAUTION/STOP per route, storm arrival ETA, gust windows for lifting, risk windows & emerging-risk alerts, natural-language briefings via the AI assistant.'],
             ['Limitations & validation', 'Model data is coarse (km-scale) and cannot resolve local dust plumes; estimated globe temperature adds uncertainty. Validation: back-test on historian data (TWL MAE, zone-transition hit rate & false-alarm rate, visibility categorical skill), then a shadow-mode period before alerts go live.'],
           ].map(([h, t]) => (
             <div key={h} className="rounded-2xl bg-slate-50 p-4"><p className="font-bold text-gray-900 mb-1">{h}</p><p>{t}</p></div>

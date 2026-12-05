@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Megaphone, Volume2, Loader2, Lock, CircleCheck, Ban, Check, ShieldAlert, ScrollText, Sparkles } from 'lucide-react'
+import { Megaphone, Volume2, Loader2, Lock, CircleCheck, Ban, Check, ShieldAlert, ScrollText, Sparkles, Languages } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWm } from '@/lib/wm/context'
 import type { Alert } from '@/lib/wm/snapshot'
@@ -12,15 +12,19 @@ interface Audit { id: number; at: string; kind: 'PAGA' | 'Access' | 'Ack'; text:
 
 const ZONES = ['Plant-wide', 'Main plant', 'Process area', 'Well pads', 'Accommodation camp', 'All drivers']
 
+type Lang = 'en' | 'hi' | 'ar'
+
 export default function AlertsPage() {
   const { snapshot: s, settings } = useWm()
   const [acked, setAcked] = useState<Set<string>>(new Set())
   const [selected, setSelected] = useState<string | null>(null)
   const [en, setEn] = useState('')
+  const [hi, setHi] = useState('')
   const [ar, setAr] = useState('')
+  const [translating, setTranslating] = useState(false)
   const [zone, setZone] = useState('Plant-wide')
   const [operator, setOperator] = useState('Control room operator')
-  const [playing, setPlaying] = useState<'en' | 'ar' | null>(null)
+  const [playing, setPlaying] = useState<Lang | null>(null)
   const [audit, setAudit] = useState<Audit[]>([])
   const [decisions, setDecisions] = useState<Record<string, 'approved' | 'rejected'>>({})
   const [reason, setReason] = useState<Record<string, string>>({})
@@ -35,11 +39,24 @@ export default function AlertsPage() {
   }
 
   function load(a: Alert) {
-    setSelected(a.id); setEn(a.paga!.en); setAr(a.paga!.ar); setZone(a.paga!.zone.startsWith('WP') || a.paga!.zone.startsWith('MP') ? 'Main plant' : a.paga!.zone)
+    setSelected(a.id); setEn(a.paga!.en); setHi(a.paga!.hi); setAr(a.paga!.ar); setZone(a.paga!.zone.startsWith('WP') || a.paga!.zone.startsWith('MP') ? 'Main plant' : a.paga!.zone)
   }
 
-  async function preview(lang: 'en' | 'ar') {
-    const text = lang === 'en' ? en : ar
+  async function translate() {
+    if (!en.trim()) return
+    setTranslating(true)
+    try {
+      const res = await fetch('/api/wm/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: en }) })
+      const j = await res.json()
+      if (!res.ok) throw new Error(j.error ?? 'Translation failed')
+      setHi(j.hi); setAr(j.ar)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Translation failed')
+    } finally { setTranslating(false) }
+  }
+
+  async function preview(lang: Lang) {
+    const text = lang === 'en' ? en : lang === 'hi' ? hi : ar
     if (!text.trim()) return
     setPlaying(lang)
     try {
@@ -93,18 +110,24 @@ export default function AlertsPage() {
               {pagaAlerts.slice(0, 4).map(a => <button key={a.id} onClick={() => load(a)} className="text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 rounded-full px-2.5 py-1">{a.title}</button>)}
             </div>
           )}
-          <div className="grid md:grid-cols-2 gap-3">
+          <div className="grid md:grid-cols-3 gap-3">
             <label className="block">
-              <span className="text-[11px] font-semibold text-gray-500 flex items-center justify-between">English
+              <span className="text-[11px] font-semibold text-gray-500 flex items-center justify-between">1 · English
                 <button onClick={() => preview('en')} disabled={!!playing || !en} className="text-[#00A847] flex items-center gap-1 disabled:opacity-40">{playing === 'en' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Volume2 className="w-3.5 h-3.5" />} Preview</button>
               </span>
-              <textarea value={en} onChange={e => setEn(e.target.value)} rows={5} placeholder="Select an alert or type a message…" className="mt-1 w-full rounded-xl border border-gray-200 p-3 text-[12.5px] outline-none focus:border-[#00D15A]" />
+              <textarea value={en} onChange={e => setEn(e.target.value)} rows={6} placeholder="Select an alert or type a message…" className="mt-1 w-full rounded-xl border border-gray-200 bg-white p-3 text-[12.5px] outline-none focus:border-[#00D15A]" />
             </label>
             <label className="block">
-              <span className="text-[11px] font-semibold text-gray-500 flex items-center justify-between">العربية · Arabic
+              <span className="text-[11px] font-semibold text-gray-500 flex items-center justify-between">2 · हिन्दी · Hindi
+                <button onClick={() => preview('hi')} disabled={!!playing || !hi} className="text-[#00A847] flex items-center gap-1 disabled:opacity-40">{playing === 'hi' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Volume2 className="w-3.5 h-3.5" />} Preview</button>
+              </span>
+              <textarea value={hi} onChange={e => setHi(e.target.value)} rows={6} placeholder="अलर्ट चुनें या संदेश लिखें…" className="mt-1 w-full rounded-xl border border-gray-200 bg-white p-3 text-[13px] outline-none focus:border-[#00D15A]" />
+            </label>
+            <label className="block">
+              <span className="text-[11px] font-semibold text-gray-500 flex items-center justify-between">3 · العربية · Arabic
                 <button onClick={() => preview('ar')} disabled={!!playing || !ar} className="text-[#00A847] flex items-center gap-1 disabled:opacity-40">{playing === 'ar' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Volume2 className="w-3.5 h-3.5" />} Preview</button>
               </span>
-              <textarea value={ar} onChange={e => setAr(e.target.value)} rows={5} dir="rtl" placeholder="اختر تنبيهاً أو اكتب رسالة…" className="mt-1 w-full rounded-xl border border-gray-200 p-3 text-[13px] outline-none focus:border-[#00D15A]" />
+              <textarea value={ar} onChange={e => setAr(e.target.value)} rows={6} dir="rtl" placeholder="اختر تنبيهاً أو اكتب رسالة…" className="mt-1 w-full rounded-xl border border-gray-200 bg-white p-3 text-[13px] outline-none focus:border-[#00D15A]" />
             </label>
           </div>
           <div className="mt-3 flex flex-wrap items-end gap-3">
@@ -115,11 +138,15 @@ export default function AlertsPage() {
               <input value={operator} onChange={e => setOperator(e.target.value)} className="mt-1 block h-9 rounded-xl border border-gray-200 px-3 text-[12.5px]" />
             </label>
             <div className="flex-1" />
-            <button disabled={!en.trim() || !ar.trim() || !operator.trim()}
-              onClick={() => { log('PAGA', `[${zone}] ${en.slice(0, 90)}…`, 'Broadcast EN → AR (relay output)'); setSelected(null); setEn(''); setAr('') }}
+            <button onClick={translate} disabled={!en.trim() || translating}
+              className="h-10 px-4 rounded-xl bg-white ring-1 ring-[#BFEFD3] text-[#0C2A1F] text-[12.5px] font-bold disabled:opacity-40 flex items-center gap-2">
+              {translating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Languages className="w-4 h-4 text-[#00A847]" />} Translate EN → HI + AR
+            </button>
+            <button disabled={!en.trim() || !hi.trim() || !ar.trim() || !operator.trim()}
+              onClick={() => { log('PAGA', `[${zone}] ${en.slice(0, 90)}…`, 'Broadcast EN → HI → AR (relay output)'); setSelected(null); setEn(''); setHi(''); setAr('') }}
               className="h-10 px-4 rounded-xl bg-[#0C2A1F] text-white text-[12.5px] font-bold disabled:opacity-40 flex items-center gap-2"><Megaphone className="w-4 h-4" /> Approve & broadcast</button>
           </div>
-          <p className="mt-2 text-[10.5px] text-gray-400">Sequence: chime → English → Arabic, repeated twice. Live integration subject to interface, logic and cybersecurity approval.</p>
+          <p className="mt-2 text-[10.5px] text-gray-400">Sequence: chime → English → Hindi → Arabic, repeated twice. Live integration subject to interface, logic and cybersecurity approval.</p>
         </Card>
       </div>
 

@@ -4,9 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, type Thresholds, type TwlZone, type ZoneControl } from './config'
 import { computeSnapshot, type Decision, type Mode, type Snapshot } from './snapshot'
 import { fetchBaseForecast, heatwaveBase, syntheticBase, type BaseHour } from './weather'
-import { STORM } from './storm'
 
-const HOURS = 72
+/** 7-day horizon (day selector on the timeline) */
+export const HOURS = 168
 
 export interface WmSettings {
   thresholds: Thresholds
@@ -84,7 +84,8 @@ export function WmProvider({ children }: { children: ReactNode }) {
     return live
   }, [mode, live])
 
-  const maxHour = mode === 'storm' ? STORM.hours : HOURS - 1
+  // storm passes over the plant on day 1, then the remaining days continue on the base forecast
+  const maxHour = HOURS - 1
 
   const setMode = useCallback((m: Mode) => {
     setModeState(m)

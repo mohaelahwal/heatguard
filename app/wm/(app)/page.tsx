@@ -132,7 +132,7 @@ export default function CommandCenter() {
               <div className="flex-1" />
               <div className="flex items-center gap-2 pointer-events-auto">
                 <Glass className="p-1 flex">
-                  {([['twin', Box, '3D twin'], ['region', MapIcon, 'Region']] as const).map(([v, Icon, label]) => (
+                  {([['twin', Box, 'Digital Twin'], ['region', MapIcon, 'Region']] as const).map(([v, Icon, label]) => (
                     <button key={v} onClick={() => setView(v)} className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold', view === v ? 'bg-[#00D15A] text-[#0C2A1F]' : 'text-white/70 hover:text-white')}>
                       <Icon className="w-3.5 h-3.5" />{label}
                     </button>
@@ -194,7 +194,7 @@ export default function CommandCenter() {
             {/* Timeline */}
             <Glass className="absolute z-30 left-4 right-4 bottom-4 lg:right-[340px] px-4 py-3">
               <div className="flex items-center justify-between mb-1">
-                <p className="text-[10px] uppercase tracking-wider text-white/60 font-bold">{mode === 'live' ? 'Forecast timeline · 72 h' : `${MODE_LABEL[mode]} · drag to move through time`}</p>
+                <p className="text-[10px] uppercase tracking-wider text-white/60 font-bold">{mode === 'live' ? '7-day forecast · pick a day, drag through the hours' : `${MODE_LABEL[mode]} · drag to move through time`}</p>
                 <div className="hidden sm:flex items-center gap-3 text-[10px] text-white/60">
                   {(['go', 'caution', 'stop'] as const).map(d => <span key={d} className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm" style={{ background: DECISION_STYLE[d].hex }} />{DECISION_STYLE[d].label}</span>)}
                 </div>
@@ -207,7 +207,7 @@ export default function CommandCenter() {
 
       {/* ─── BELOW THE FOLD ───────────────────────────────────── */}
       <div className="p-4 lg:p-6 grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <Card className="xl:col-span-7" title="Outlook" subtitle={`Min visibility and worst TWL · ${mode === 'live' ? 'next 72 h' : 'storm window'} · marker = selected time`}>
+        <Card className="xl:col-span-7" title="Outlook" subtitle={`Min visibility and worst TWL · ${mode === 'live' ? 'next 7 days' : '7-day outlook'} · marker = selected time`}>
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chart} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>

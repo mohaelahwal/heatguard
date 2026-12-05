@@ -112,31 +112,75 @@ export function ModeSwitch({ dark = false }: { dark?: boolean }) {
   )
 }
 
-export function Timeline({ dark = false, compact = false }: { dark?: boolean; compact?: boolean }) {
-  const { hour, setHour, maxHour, playing, setPlaying, snapshot, mode, strip } = useWm()
+/** 24-hour windows starting now: "Today" holds the full storm pass, then one window per following day (max 7) */
+export function useDays() {
+  const { strip } = useWm()
+  const days: { date: string; from: number; to: number }[] = []
+  for (let i = 0; i < strip.length && days.length < 7; i += 24) {
+    days.push({ date: strip[i].snap.time.slice(0, 10), from: i, to: Math.min(strip.length - 1, i + 23) })
+  }
+  return days
+}
+
+function dayLabel(date: string) {
+  const [y, m, d] = date.split('-').map(Number)
+  return `${new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} ${d}`
+}
+
+export function DaySelector({ dark = false }: { dark?: boolean }) {
+  const { hour, setHour, setPlaying, mode } = useWm()
+  const days = useDays()
+  if (days.length < 2) return null
+  const cur = days.findIndex(d => hour >= d.from && hour <= d.to)
   return (
-    <div className={cn('flex items-center gap-3 w-full', dark ? 'text-white' : 'text-gray-800')}>
-      <button onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'}
-        className={cn('w-8 h-8 shrink-0 rounded-full flex items-center justify-center', dark ? 'bg-[#00D15A] text-[#0C2A1F]' : 'bg-[#0C2A1F] text-white')}>
-        {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
-      </button>
-      <div className="flex-1 min-w-0">
-        {!compact && (
-          <div className="flex h-2 gap-[1px] mb-1 rounded overflow-hidden" aria-hidden>
-            {strip.map((s, i) => (
-              <span key={i} className="flex-1" title={`${timeLabel(s.snap.time)} · journeys ${DECISION_STYLE[s.decision].label}`}
-                style={{ background: DECISION_STYLE[s.decision].hex, opacity: i === hour ? 1 : 0.5 }} />
-            ))}
-          </div>
-        )}
-        <input type="range" min={0} max={maxHour} value={hour} onChange={e => { setPlaying(false); setHour(Number(e.target.value)) }}
-          className="w-full accent-[#00D15A]" aria-label="Timeline hour" />
-      </div>
-      <div className="shrink-0 text-right leading-tight w-36">
-        <p className="text-[12px] font-bold tabular-nums">{snapshot ? timeLabel(snapshot.time) : '—'}</p>
-        <p className={cn('text-[10px]', dark ? 'text-white/60' : 'text-gray-400')}>
-          {hour === 0 ? 'now' : `+${hour} h`} · {MODE_LABEL[mode].replace('Scenario · ', '')}
-        </p>
+    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Day">
+      {days.map((d, i) => {
+        const active = i === cur
+        // keep the same offset within the window when switching days
+        const target = Math.min(d.to, d.from + (hour - (days[cur]?.from ?? 0)))
+        return (
+          <button key={d.date} role="tab" aria-selected={active} onClick={() => { setPlaying(false); setHour(target) }}
+            className={cn('shrink-0 px-2.5 py-1 rounded-lg text-[10.5px] font-semibold transition-colors',
+              active ? (dark ? 'bg-[#00D15A] text-[#0C2A1F]' : 'bg-[#0C2A1F] text-white')
+                : dark ? 'bg-white/10 text-white/70 hover:text-white' : 'bg-slate-100 text-gray-500 hover:text-gray-800')}>
+            {i === 0 && mode !== 'heat' ? 'Today' : dayLabel(d.date)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Timeline({ dark = false, compact = false }: { dark?: boolean; compact?: boolean }) {
+  const { hour, setHour, playing, setPlaying, snapshot, mode, strip } = useWm()
+  const days = useDays()
+  const day = days.find(d => hour >= d.from && hour <= d.to) ?? { from: 0, to: Math.max(0, strip.length - 1) }
+  return (
+    <div className={cn('w-full', dark ? 'text-white' : 'text-gray-800')}>
+      <div className={cn('mb-1.5', compact && 'mb-1')}><DaySelector dark={dark} /></div>
+      <div className="flex items-center gap-3 w-full">
+        <button onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'}
+          className={cn('w-8 h-8 shrink-0 rounded-full flex items-center justify-center', dark ? 'bg-[#00D15A] text-[#0C2A1F]' : 'bg-[#0C2A1F] text-white')}>
+          {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+        </button>
+        <div className="flex-1 min-w-0">
+          {!compact && (
+            <div className="flex h-2 gap-[1px] mb-1 rounded overflow-hidden" aria-hidden>
+              {strip.slice(day.from, day.to + 1).map((s, j) => (
+                <span key={j} className="flex-1" title={`${timeLabel(s.snap.time)} · journeys ${DECISION_STYLE[s.decision].label}`}
+                  style={{ background: DECISION_STYLE[s.decision].hex, opacity: day.from + j === hour ? 1 : 0.5 }} />
+              ))}
+            </div>
+          )}
+          <input type="range" min={day.from} max={day.to} value={hour} onChange={e => { setPlaying(false); setHour(Number(e.target.value)) }}
+            className="w-full accent-[#00D15A]" aria-label="Timeline hour" />
+        </div>
+        <div className="shrink-0 text-right leading-tight w-36">
+          <p className="text-[12px] font-bold tabular-nums">{snapshot ? timeLabel(snapshot.time) : '—'}</p>
+          <p className={cn('text-[10px]', dark ? 'text-white/60' : 'text-gray-400')}>
+            {hour === 0 ? 'now' : `+${hour} h`} · {MODE_LABEL[mode]}
+          </p>
+        </div>
       </div>
     </div>
   )
