@@ -22,7 +22,7 @@ const GAPS = [
 ]
 
 export default function StationsPage() {
-  const { snapshot: s } = useWm()
+  const { snapshot: s, settings } = useWm()
   if (!s) return null
   const coverage = SENSORS.map(k => ({ k, n: STATIONS.filter(st => st.sensors.includes(k)).length }))
 
@@ -38,7 +38,7 @@ export default function StationsPage() {
             </div>
           </div>
         </Card>
-        <Card className="xl:col-span-5" title="Sensor coverage" subtitle="How many of the 13 stations measure each parameter">
+        <Card tone="mint" className="xl:col-span-5" title="Sensor coverage" subtitle="How many of the 13 stations measure each parameter">
           <div className="space-y-2">
             {coverage.map(c => (
               <div key={c.k} className="flex items-center gap-3">
@@ -72,8 +72,10 @@ export default function StationsPage() {
                     : <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><Wifi className="w-3.5 h-3.5" />{st.lastSeenMin} min</span>}</td>
                   <td>{st.ta}°C</td><td>{st.rh}%</td>
                   <td>{st.windKmh} <span className="text-gray-400">/{st.gustKmh}</span> {compass(st.windDir)}</td>
-                  <td>{formatVis(st.visM)}</td>
-                  <td>{st.dust.toLocaleString()}</td>
+                  <td><span className={cn('inline-block px-2 py-0.5 rounded-lg text-[11.5px] font-semibold',
+                    st.visM < settings.thresholds.visStop ? 'bg-red-50 text-red-700' : st.visM < settings.thresholds.visGo ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')}>{formatVis(st.visM)}</span></td>
+                  <td><span className={cn('inline-block px-2 py-0.5 rounded-lg text-[11.5px] font-semibold',
+                    st.dust >= settings.thresholds.dustStop ? 'bg-red-50 text-red-700' : st.dust >= settings.thresholds.dustCaution ? 'bg-amber-50 text-amber-700' : 'text-gray-700')}>{st.dust.toLocaleString()}</span></td>
                   <td>{st.stale ? '—' : <span className="flex items-center gap-1.5">{st.twl}<ZonePill zone={st.zone} /></span>}</td>
                   {SENSORS.map(k => <td key={k} className="text-center">{st.sensors.includes(k) ? <Check className="w-3.5 h-3.5 text-emerald-600 inline" /> : <Minus className="w-3.5 h-3.5 text-gray-300 inline" />}</td>)}
                 </tr>

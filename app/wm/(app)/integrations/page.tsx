@@ -45,7 +45,7 @@ export default function IntegrationsPage() {
         </div>
       </Card>
 
-      <Card title="Integration matrix (D4)" subtitle="Systems, interfaces, protocols, dependencies">
+      <Card tone="mint" title="Integration matrix (D4)" subtitle="Systems, interfaces, protocols, dependencies">
         <div className="overflow-x-auto">
           <table className="w-full text-[12px] min-w-[900px]">
             <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2">System</th><th>Product</th><th>Interface / protocol</th><th>Dir.</th><th>Data</th><th>Req.</th><th>Status</th><th>Connector</th></tr></thead>

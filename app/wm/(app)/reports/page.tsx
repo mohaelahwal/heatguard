@@ -76,7 +76,7 @@ export default function ReportsPage() {
   return (
     <div className="space-y-5">
       {/* Shift handover */}
-      <Card title={<span className="flex items-center gap-2"><ClipboardList className="w-4 h-4" /> Shift handover report</span>}
+      <Card tone="mint" title={<span className="flex items-center gap-2"><ClipboardList className="w-4 h-4" /> Shift handover report</span>}
         subtitle={`Generated ${timeLabel(s.time)} · ${MODE_LABEL[mode]}`}
         action={<div className="flex gap-2 print:hidden">
           <button onClick={() => askWm('Write a concise shift handover for the incoming supervisor: current conditions, active restrictions, what changes in the next 12 hours, and actions to take.')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> AI summary</button>

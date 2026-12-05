@@ -85,7 +85,7 @@ export default function AlertsPage() {
         </Card>
 
         {/* PAGA console */}
-        <Card className="xl:col-span-7" title={<span className="flex items-center gap-2"><Megaphone className="w-4 h-4" /> PAGA announcement console (R4)</span>}
+        <Card tone="mint" className="xl:col-span-7" title={<span className="flex items-center gap-2"><Megaphone className="w-4 h-4" /> PAGA announcement console (R4)</span>}
           subtitle="Spectrum Lumnex ACE 100 · relay/dry-contact interface. Every broadcast requires operator approval.">
           {pagaAlerts.length > 0 && !selected && (
             <div className="mb-3 flex flex-wrap gap-1.5">

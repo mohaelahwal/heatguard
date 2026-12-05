@@ -22,16 +22,21 @@ export const SEVERITY_STYLE: Record<Severity, { pill: string; bar: string }> = {
   info:     { pill: 'bg-sky-50 text-sky-700 ring-sky-200',       bar: 'bg-sky-500' },
 }
 
-export function Card({ className, children, title, subtitle, action }: {
+/** `mint` highlights a page's key module with a light HeatGuard-green surface and accent bar */
+export function Card({ className, children, title, subtitle, action, tone = 'white' }: {
   className?: string; children: React.ReactNode; title?: React.ReactNode; subtitle?: React.ReactNode; action?: React.ReactNode
+  tone?: 'white' | 'mint'
 }) {
+  const mint = tone === 'mint'
   return (
-    <section className={cn('bg-white rounded-3xl border border-slate-100 shadow-sm p-5', className)}>
+    <section className={cn('relative rounded-3xl border shadow-sm p-5 overflow-hidden',
+      mint ? 'bg-gradient-to-br from-[#E6FAEF] via-[#F2FDF6] to-white border-[#BFEFD3]' : 'bg-white border-slate-100', className)}>
+      {mint && <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#00D15A] via-[#00B84F] to-[#0C2A1F]" />}
       {(title || action) && (
         <header className="flex items-start justify-between gap-3 mb-4">
           <div className="min-w-0">
-            {title && <h3 className="text-sm font-bold text-gray-900">{title}</h3>}
-            {subtitle && <p className="text-[11px] text-gray-400 mt-0.5">{subtitle}</p>}
+            {title && <h3 className={cn('text-sm font-bold', mint ? 'text-[#0C2A1F]' : 'text-gray-900')}>{title}</h3>}
+            {subtitle && <p className={cn('text-[11px] mt-0.5', mint ? 'text-[#2F6B4F]/70' : 'text-gray-400')}>{subtitle}</p>}
           </div>
           {action}
         </header>

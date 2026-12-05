@@ -103,7 +103,7 @@ export default function ForecastPage() {
       </Card>
 
       <div className="grid xl:grid-cols-12 gap-5">
-        <Card className="xl:col-span-7" title={<span className="flex items-center gap-2"><Clock className="w-4 h-4" /> Risk windows</span>} subtitle="Detected automatically from the forecast">
+        <Card tone="mint" className="xl:col-span-7" title={<span className="flex items-center gap-2"><Clock className="w-4 h-4" /> Risk windows</span>} subtitle="Detected automatically from the forecast">
           {risks.length === 0 ? <p className="text-[12px] text-emerald-700">No restriction windows in this period.</p> : (
             <div className="space-y-2">
               {risks.map((r, i) => (
@@ -158,7 +158,7 @@ export default function ForecastPage() {
         )}
       </Card>
 
-      <Card title={<span className="flex items-center gap-2"><Brain className="w-4 h-4" /> Predictive analytics — model card (D6)</span>}>
+      <Card tone="mint" title={<span className="flex items-center gap-2"><Brain className="w-4 h-4" /> Predictive analytics — model card (D6)</span>}>
         <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4 text-[12px] text-gray-600 leading-relaxed">
           {[
             ['Methods', 'Physics first: NWP forecast (ECMWF/GFS blend) → station-level TWL & visibility. Station bias correction learned from the PHD historian (gradient-boosted regression per station). 0–6 h nowcast blends live station trends with the forecast. Dust: CAMS aerosol forecast + front tracking.'],

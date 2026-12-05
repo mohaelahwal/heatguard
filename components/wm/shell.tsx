@@ -12,6 +12,8 @@ import { HeatGuardLogo } from '@/components/HeatGuardLogo'
 import { useWm } from '@/lib/wm/context'
 import { logoutWmUser } from '@/lib/actions/wm-auth'
 import { ModeSwitch, Timeline } from './ui'
+import { PageInfoButton } from './page-info'
+import { StatusBand } from './status-band'
 
 export const NAV = [
   { href: '/wm',              label: 'Command Center',  icon: LayoutDashboard },
@@ -101,6 +103,7 @@ export function WmShell({ children, email }: { children: React.ReactNode; email:
           <div className="flex items-center gap-3 px-4 lg:px-6 h-14">
             <button className="lg:hidden text-gray-600" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="w-5 h-5" /></button>
             <h1 className="text-[15px] font-bold text-gray-900 truncate">{title}</h1>
+            <PageInfoButton />
             <div className="hidden md:block"><ModeSwitch /></div>
             <div className="flex-1" />
             <Link href="/wm/alerts" className="relative w-9 h-9 rounded-xl hover:bg-slate-100 flex items-center justify-center" aria-label="Alerts">
@@ -126,7 +129,10 @@ export function WmShell({ children, email }: { children: React.ReactNode; email:
           )}
         </header>
 
-        <main className={cn('flex-1', fullBleed ? '' : 'p-4 lg:p-6')}>{children}</main>
+        <main className={cn('flex-1', fullBleed ? '' : 'p-4 lg:p-6')}>
+          {!fullBleed && <StatusBand />}
+          {children}
+        </main>
       </div>
     </div>
   )

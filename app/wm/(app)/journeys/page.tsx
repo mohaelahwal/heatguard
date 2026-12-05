@@ -121,7 +121,7 @@ export default function JourneysPage() {
       </div>
 
       {/* CCTV wall */}
-      <Card title={<span className="flex items-center gap-2"><Video className="w-4 h-4" /> CCTV wall — roads & fields</span>}
+      <Card tone="mint" title={<span className="flex items-center gap-2"><Video className="w-4 h-4" /> CCTV wall — roads & fields</span>}
         subtitle="Click a camera to enlarge. Stream sources are managed in Settings."
         action={<button onClick={() => askWm('Look at the camera visibility readings: which roads are passable right now and which should stay closed?')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">

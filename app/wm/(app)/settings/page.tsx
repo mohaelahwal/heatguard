@@ -24,7 +24,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <Card title={<span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Decision limits</span>} subtitle="Applied instantly to journeys, alerts, PAGA suggestions and the AI assistant"
+      <Card tone="mint" title={<span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Decision limits</span>} subtitle="Applied instantly to journeys, alerts, PAGA suggestions and the AI assistant"
         action={<button onClick={() => { resetSettings(); setUrls({}) }} className="text-[12px] font-semibold text-gray-500 flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" /> Reset all</button>}>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {FIELDS.map(f => (

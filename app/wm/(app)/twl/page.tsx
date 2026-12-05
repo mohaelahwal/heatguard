@@ -1,6 +1,6 @@
 'use client'
 
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine } from 'recharts'
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine, ReferenceArea } from 'recharts'
 import { Sparkles, Flame, Info } from 'lucide-react'
 import { useWm } from '@/lib/wm/context'
 import type { TwlZone } from '@/lib/wm/config'
@@ -64,6 +64,11 @@ export default function TwlPage() {
                 <XAxis type="number" domain={[60, 380]} tick={{ fontSize: 10, fill: '#9CA3AF' }} />
                 <YAxis type="category" dataKey="id" width={48} tick={{ fontSize: 10, fill: '#374151' }} />
                 <Tooltip formatter={(v: unknown) => [`${v} W/m²`, 'TWL']} contentStyle={{ borderRadius: 10, fontSize: 11 }} />
+                {/* zone bands behind the bars */}
+                <ReferenceArea x1={60} x2={zones.buffer.min} fill={zones.withdrawal.color} fillOpacity={0.08} />
+                <ReferenceArea x1={zones.buffer.min} x2={zones.acclimatisation.min} fill={zones.buffer.color} fillOpacity={0.08} />
+                <ReferenceArea x1={zones.acclimatisation.min} x2={zones.unrestricted.min} fill={zones.acclimatisation.color} fillOpacity={0.08} />
+                <ReferenceArea x1={zones.unrestricted.min} x2={380} fill={zones.unrestricted.color} fillOpacity={0.06} />
                 <ReferenceLine x={zones.buffer.min} stroke="#EF4444" strokeDasharray="3 3" />
                 <ReferenceLine x={zones.unrestricted.min} stroke="#00D15A" strokeDasharray="3 3" />
                 <Bar dataKey="twl" radius={[0, 6, 6, 0]}>{live.map(x => <Cell key={x.id} fill={zones[x.zone].color} />)}</Bar>
@@ -92,7 +97,7 @@ export default function TwlPage() {
         </Card>
       </div>
 
-      <Card title="TWL calculation & alerting logic (D5)">
+      <Card tone="mint" title="TWL calculation & alerting logic (D5)">
         <div className="grid md:grid-cols-3 gap-5 text-[12px] text-gray-600 leading-relaxed">
           <div>
             <p className="font-bold text-gray-900 mb-1">Inputs</p>
