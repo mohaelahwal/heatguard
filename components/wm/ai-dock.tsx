@@ -60,7 +60,7 @@ export function AiDock() {
     const q = text.trim()
     if (!q || !snapshot) return
     speakNext.current = fromVoice || autoSpeak
-    const context = `${snapshotSummary(snapshot, `Selected time (slider +${hour} h)`)}\n\nOUTLOOK (every 2 h from selected time):\n${outlook(strip, hour)}\n\nMode: ${MODE_LABEL[mode]}. Journey limits: GO ≥ ${settings.thresholds.visGo} m, STOP < ${settings.thresholds.visStop} m. Crane gust stop ${settings.thresholds.craneGustStop} km/h.`
+    const context = `${snapshotSummary(snapshot, `Selected time on the timeline`)}\n\nOUTLOOK (every 2 h from selected time):\n${outlook(strip, hour)}\n\nMode: ${MODE_LABEL[mode]}. Journey limits: GO ≥ ${settings.thresholds.visGo} m, STOP < ${settings.thresholds.visStop} m. Crane gust stop ${settings.thresholds.craneGustStop} km/h.`
     sendMessage({ text: q }, { body: { snapshot: context, view, language } })
     setInput('')
     setOpen(true)

@@ -53,16 +53,24 @@ function merge(wx: Series, aq: Series | null): BaseHour[] {
   })
 }
 
-/** Next `hours` hours starting at the current site-local hour. */
-export function fetchBaseForecast(hours = 72): Promise<BaseHour[]> {
-  return cached(`wm:base:${hours}`, async () => {
-    const loc = `latitude=${SITE.lat}&longitude=${SITE.lng}&timezone=${TZ}&forecast_hours=${hours}`
+/** `hours` hours starting at 00:00 today (site time), so "Today" is a full calendar day. */
+export function fetchBaseForecast(hours = 168): Promise<BaseHour[]> {
+  return cached(`wm:base:day0:${hours}`, async () => {
+    const loc = `latitude=${SITE.lat}&longitude=${SITE.lng}&timezone=${TZ}&forecast_days=${Math.ceil(hours / 24)}`
     const [wx, aq] = await Promise.all([
       getJson<{ hourly: Series }>(`https://api.open-meteo.com/v1/forecast?${loc}&hourly=${WX}`),
       getJson<{ hourly: Series }>(`https://air-quality-api.open-meteo.com/v1/air-quality?${loc}&hourly=dust,pm10`).catch(() => null),
     ])
-    return merge(wx.hourly, aq?.hourly ?? null)
+    return merge(wx.hourly, aq?.hourly ?? null).slice(0, hours)
   })
+}
+
+/** index of the current site-local hour within a base series starting at 00:00 today */
+export function nowIndex(base: BaseHour[] | null): number {
+  if (!base?.length) return 0
+  const nowKey = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Dubai' }).slice(0, 13).replace(' ', 'T')
+  const i = base.findIndex(h => h.time.slice(0, 13) === nowKey)
+  return i >= 0 ? i : 0
 }
 
 /** Last `days` days (model analysis) — stands in for the PHD historian in the demo. */
@@ -83,7 +91,7 @@ export function fetchHistory(days = 7): Promise<BaseHour[]> {
 export function syntheticBase(hours = 72): BaseHour[] {
   const now = new Date()
   const local = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Dubai' }))
-  local.setMinutes(0, 0, 0)
+  local.setHours(0, 0, 0, 0)
   return Array.from({ length: hours }, (_, i) => {
     const d = new Date(local.getTime() + i * 3600e3)
     const hr = d.getHours()
@@ -101,7 +109,7 @@ export function syntheticBase(hours = 72): BaseHour[] {
  *  (night ~33 °C, afternoon ~47 °C, dew point ~18 °C, strong sun). */
 export function heatwaveBase(hours = 72): BaseHour[] {
   const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Dubai' }))
-  now.setMinutes(0, 0, 0)
+  now.setHours(0, 0, 0, 0)
   const pad = (x: number) => String(x).padStart(2, '0')
   return Array.from({ length: hours }, (_, i) => {
     const d = new Date(now.getTime() + i * 3600e3)

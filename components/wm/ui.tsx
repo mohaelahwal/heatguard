@@ -152,7 +152,8 @@ export function DaySelector({ dark = false }: { dark?: boolean }) {
 }
 
 export function Timeline({ dark = false, compact = false }: { dark?: boolean; compact?: boolean }) {
-  const { hour, setHour, playing, setPlaying, snapshot, mode, strip } = useWm()
+  const { hour, setHour, playing, setPlaying, snapshot, mode, strip, nowHour } = useWm()
+  const rel = mode === 'live' ? hour - nowHour : null
   const days = useDays()
   const day = days.find(d => hour >= d.from && hour <= d.to) ?? { from: 0, to: Math.max(0, strip.length - 1) }
   return (
@@ -178,7 +179,7 @@ export function Timeline({ dark = false, compact = false }: { dark?: boolean; co
         <div className="shrink-0 text-right leading-tight w-36">
           <p className="text-[12px] font-bold tabular-nums">{snapshot ? timeLabel(snapshot.time) : '—'}</p>
           <p className={cn('text-[10px]', dark ? 'text-white/60' : 'text-gray-400')}>
-            {hour === 0 ? 'now' : `+${hour} h`} · {MODE_LABEL[mode]}
+            {rel === null ? MODE_LABEL[mode] : <>{rel === 0 ? 'now' : rel > 0 ? `+${rel} h` : `${-rel} h ago`} · {MODE_LABEL[mode]}</>}
           </p>
         </div>
       </div>

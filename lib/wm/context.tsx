@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, type Thresholds, type TwlZone, type ZoneControl } from './config'
 import { computeSnapshot, type Decision, type Mode, type Snapshot } from './snapshot'
-import { fetchBaseForecast, heatwaveBase, syntheticBase, type BaseHour } from './weather'
+import { fetchBaseForecast, heatwaveBase, nowIndex, syntheticBase, type BaseHour } from './weather'
 
 /** 7-day horizon (day selector on the timeline) */
 export const HOURS = 168
@@ -28,6 +28,8 @@ interface Ctx {
   hour: number
   setHour: (h: number) => void
   maxHour: number
+  /** timeline index of the current hour (the horizon starts at 00:00 today) */
+  nowHour: number
   playing: boolean
   setPlaying: (p: boolean) => void
   base: BaseHour[] | null
@@ -42,6 +44,11 @@ interface Ctx {
 }
 
 const WmContext = createContext<Ctx | null>(null)
+
+/** where each mode opens: dust storm at 06:00 today (front reaches the plant ~08:00), heatwave at 10:00, live at the current hour */
+function startHour(m: Mode, nowHour: number) {
+  return m === 'storm' ? 6 : m === 'heat' ? 10 : nowHour
+}
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -86,13 +93,22 @@ export function WmProvider({ children }: { children: ReactNode }) {
 
   // storm passes over the plant on day 1, then the remaining days continue on the base forecast
   const maxHour = HOURS - 1
+  const nowHour = useMemo(() => nowIndex(live), [live])
+
+  // open on the current hour once data arrives; the storm (≈08:00) is then this morning
+  const [started, setStarted] = useState(false)
+  useEffect(() => {
+    if (started || !live) return
+    setStarted(true)
+    setHourState(h => (h === 0 ? startHour(mode, nowHour) : h))
+  }, [live, started, mode, nowHour])
 
   const setMode = useCallback((m: Mode) => {
     setModeState(m)
-    setHourState(m === 'heat' ? 10 : 0)
+    setHourState(startHour(m, nowHour))
     setPlaying(false)
     save('wm:prefs', { mode: m })
-  }, [])
+  }, [nowHour])
 
   const setHour = useCallback((h: number) => setHourState(Math.max(0, Math.min(maxHour, Math.round(h)))), [maxHour])
 
@@ -130,7 +146,7 @@ export function WmProvider({ children }: { children: ReactNode }) {
 
   return (
     <WmContext.Provider value={{
-      mode, setMode, hour, setHour, maxHour, playing, setPlaying,
+      mode, setMode, hour, setHour, maxHour, nowHour, playing, setPlaying,
       base, liveError, snapshot, snapshotAt, strip, settings, updateSettings, resetSettings,
     }}>
       {children}
