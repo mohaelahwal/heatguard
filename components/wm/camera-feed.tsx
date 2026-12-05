@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { CameraStatus } from '@/lib/wm/snapshot'
 import { formatVis } from '@/lib/wm/physics'
@@ -137,6 +137,60 @@ function SimulatedFeed({ visM, seed, night }: { visM: number; seed: number; nigh
   return <canvas ref={ref} className="absolute inset-0 w-full h-full" />
 }
 
+/* poster frames shown instantly while (or instead of) loading a player */
+const VIMEO_THUMBS: Record<string, string> = {
+  '3406083': 'https://i.vimeocdn.com/video/2872158-2e7279523faffb2f3437d61dd7130a8039490434dc95763c254c70b23b30053f-d_640',
+}
+function posterFor(url: string, k: Kind): string | null {
+  if (k === 'youtube') {
+    const id = url.match(/(?:v=|youtu\.be\/|embed\/|live\/|shorts\/)([\w-]{11})/)?.[1]
+    return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null
+  }
+  if (k === 'vimeo') return VIMEO_THUMBS[url.match(/vimeo\.com\/(?:video\/)?(\d+)/)?.[1] ?? ''] ?? null
+  return null
+}
+
+/** Embedded player that doesn't block the page:
+ *  poster instantly → player only once on screen (staggered) → cross-fade when it starts. */
+function LazyEmbed({ src, k, seed, title, posterOnly }: { src: string; k: Kind; seed: number; title: string; posterOnly: boolean }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [mount, setMount] = useState(false)
+  const [ready, setReady] = useState(false)
+  const poster = posterFor(src, k)
+
+  useEffect(() => {
+    setReady(false)
+    if (posterOnly) return
+    const el = box.current
+    if (!el) return
+    let t: ReturnType<typeof setTimeout> | undefined
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { t = setTimeout(() => setMount(true), (seed % 8) * 180); io.disconnect() }
+    }, { rootMargin: '200px' })
+    io.observe(el)
+    return () => { io.disconnect(); if (t) clearTimeout(t) }
+  }, [src, posterOnly, seed])
+
+  const embed = k === 'youtube' ? youtubeEmbed(src, seed) : k === 'vimeo' ? vimeoEmbed(src, seed) : src
+  return (
+    <div ref={box} className="absolute inset-0">
+      {poster && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={poster} alt="" loading="eager" decoding="async"
+          className={cn('absolute inset-0 w-full h-full object-cover transition-opacity duration-700', k === 'youtube' && 'scale-[1.34]', ready && 'opacity-0', posterOnly && 'wm-cam-drift')} />
+      )}
+      {mount && !posterOnly && (
+        <iframe key={src} src={embed}
+          // slight over-scale crops the players' edge chrome; pointer-events off so clicks open our modal
+          onLoad={() => setTimeout(() => setReady(true), 900)}
+          className={cn('absolute inset-0 w-full h-full pointer-events-none border-0 transition-opacity duration-700',
+            k === 'youtube' && 'scale-[1.22]', k === 'vimeo' && 'scale-[1.04]', ready || !poster ? 'opacity-100' : 'opacity-0')}
+          allow="autoplay; encrypted-media; picture-in-picture" title={title} />
+      )}
+    </div>
+  )
+}
+
 export function CameraFeed({ cam, url, time, night, className, large = false, mini = false, onClick }: {
   cam: CameraStatus; url?: string; time: string; night: boolean; className?: string; large?: boolean; mini?: boolean; onClick?: () => void
 }) {
@@ -150,10 +204,8 @@ export function CameraFeed({ cam, url, time, night, className, large = false, mi
       {k === 'hls' && <HlsVideo url={src} />}
       {k === 'video' && <video src={src} className="absolute inset-0 w-full h-full object-cover" autoPlay muted playsInline loop />}
       {(k === 'youtube' || k === 'vimeo' || k === 'iframe') && (
-        <iframe key={src} src={k === 'youtube' ? youtubeEmbed(src, seed) : k === 'vimeo' ? vimeoEmbed(src, seed) : src}
-          // slight over-scale crops the players' edge chrome; pointer-events off so clicks open our modal
-          className={cn('absolute inset-0 w-full h-full pointer-events-none border-0', k === 'youtube' && 'scale-[1.22]', k === 'vimeo' && 'scale-[1.04]')}
-          allow="autoplay; encrypted-media; picture-in-picture" loading="lazy" title={cam.name} />
+        // small route-card thumbnails use the poster only; the CCTV wall / pop-ups play the clip
+        <LazyEmbed src={src} k={k} seed={seed} title={cam.name} posterOnly={mini} />
       )}
       {night && k !== 'sim' && <div className="absolute inset-0 bg-[#0B1422]/35 pointer-events-none" />}
 

@@ -14,6 +14,11 @@ export default async function WmAppLayout({ children }: { children: React.ReactN
   const session = await verifySession(cookies().get(WM_COOKIE)?.value)
   return (
     <WmProvider>
+      {/* warm up the video CDNs so camera feeds start faster */}
+      <link rel="preconnect" href="https://www.youtube-nocookie.com" />
+      <link rel="preconnect" href="https://i.ytimg.com" />
+      <link rel="preconnect" href="https://player.vimeo.com" />
+      <link rel="preconnect" href="https://i.vimeocdn.com" />
       <WmShell email={session?.email ?? null}>{children}</WmShell>
       <AiDock />
     </WmProvider>
