@@ -50,7 +50,6 @@ export default function StationsPage() {
               </div>
             ))}
           </div>
-          <p className="mt-4 text-[11px] text-gray-400">Station models and signal paths are from the preliminary briefing and are not yet physically verified.</p>
         </Card>
       </div>
 

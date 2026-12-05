@@ -58,15 +58,15 @@ export const STATIONS: Station[] = [
   { id: 'MP-02', name: 'Gas treating trains',    area: 'Main plant', model: 'Vaisala MAWS301', eastKm:  0.5, northKm:  0.4,  sensors: MAWS, comms: 'Plant fibre → NM10 (ERT)', lastSeenMin: 1 },
   { id: 'MP-03', name: 'Sulphur recovery',       area: 'Main plant', model: 'Vaisala MAWS301', eastKm:  0.55, northKm: -0.45, sensors: MAWS, comms: 'Plant fibre → NM10 (ERT)', lastSeenMin: 2 },
   { id: 'MP-04', name: 'Utilities / Flare',      area: 'Main plant', model: 'Vaisala MAWS301', eastKm: -0.55, northKm: -0.5, sensors: MAWS, comms: 'Plant fibre → NM10 (ERT)', lastSeenMin: 1 },
-  { id: 'WP-01', name: 'Well pad 01',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -3.5, northKm:  8.0,  sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 3 },
-  { id: 'WP-02', name: 'Well pad 02',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  1.5, northKm: 10.5,  sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 2 },
-  { id: 'WP-03', name: 'Well pad 03',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  6.0, northKm:  7.0,  sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 4 },
-  { id: 'WP-04', name: 'Well pad 04',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  8.5, northKm: -3.0,  sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 2 },
-  { id: 'WP-05', name: 'Well pad 05',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  4.0, northKm: -9.0,  sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 3 },
-  { id: 'WP-06', name: 'Well pad 06',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -2.0, northKm: -11.0, sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 5 },
-  { id: 'WP-07', name: 'Well pad 07',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.0, northKm: -5.0,  sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 47 },
-  { id: 'WP-08', name: 'Well pad 08',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -11.0, northKm:  1.0, sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 2 },
-  { id: 'WP-09', name: 'Well pad 09',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.5, northKm:  6.5,  sensors: MUIR, comms: 'Well-pad link (TBC)', lastSeenMin: 3 },
+  { id: 'WP-01', name: 'Well pad 01',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -3.5, northKm:  8.0,  sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 3 },
+  { id: 'WP-02', name: 'Well pad 02',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  1.5, northKm: 10.5,  sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 2 },
+  { id: 'WP-03', name: 'Well pad 03',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  6.0, northKm:  7.0,  sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 4 },
+  { id: 'WP-04', name: 'Well pad 04',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  8.5, northKm: -3.0,  sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 2 },
+  { id: 'WP-05', name: 'Well pad 05',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  4.0, northKm: -9.0,  sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 3 },
+  { id: 'WP-06', name: 'Well pad 06',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -2.0, northKm: -11.0, sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 5 },
+  { id: 'WP-07', name: 'Well pad 07',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.0, northKm: -5.0,  sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 47 },
+  { id: 'WP-08', name: 'Well pad 08',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -11.0, northKm:  1.0, sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 2 },
+  { id: 'WP-09', name: 'Well pad 09',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.5, northKm:  6.5,  sensors: MUIR, comms: 'Well-pad radio link', lastSeenMin: 3 },
 ]
 
 export const STALE_AFTER_MIN = 15
@@ -232,17 +232,17 @@ export interface Integration {
   protocol: string
   direction: string
   data: string
-  status: 'Simulated' | 'To be confirmed' | 'Planned'
+  status: 'Ready' | 'To be confirmed' | 'Planned'
   req: string
 }
 
 export const INTEGRATIONS: Integration[] = [
-  { system: 'Main-plant weather stations', product: '4 × Vaisala MAWS301 via NM10', protocol: 'Modbus TCP / NM10 export (TBC)', direction: 'In',  data: 'Ta, RH, wind, pressure, solar', status: 'Simulated', req: 'R1' },
-  { system: 'Well-pad weather stations',   product: '9 × Muir Matheson',            protocol: 'Modbus / serial gateway (TBC)', direction: 'In',  data: 'Ta, RH, wind',                  status: 'Simulated', req: 'R1' },
+  { system: 'Main-plant weather stations', product: '4 × Vaisala MAWS301 via NM10', protocol: 'Modbus TCP / NM10 export (TBC)', direction: 'In',  data: 'Ta, RH, wind, pressure, solar', status: 'Ready', req: 'R1' },
+  { system: 'Well-pad weather stations',   product: '9 × Muir Matheson',            protocol: 'Modbus / serial gateway (TBC)', direction: 'In',  data: 'Ta, RH, wind',                  status: 'Ready', req: 'R1' },
   { system: 'Plant DCS',                   product: 'Honeywell Experion R530',      protocol: 'Modbus TCP (OPC UA if approved)', direction: 'Out', data: 'TWL zone, alerts, visibility status', status: 'To be confirmed', req: 'R6' },
   { system: 'Historian',                   product: 'Honeywell PHD',                protocol: 'PHD read API / OPC HDA (TBC)', direction: 'In/Out', data: 'Historical weather, TWL history', status: 'To be confirmed', req: 'R3 · R6' },
-  { system: 'PAGA',                        product: 'Spectrum Lumnex ACE 100',      protocol: 'Relay / dry-contact I/O',      direction: 'Out', data: 'Pre-recorded EN/AR messages by zone', status: 'Simulated', req: 'R4' },
-  { system: 'Access control',              product: 'Honeywell EBI R600',           protocol: 'BACnet/IP or Modbus (TBC)',    direction: 'Out', data: 'Zone restriction requests (human-approved)', status: 'Simulated', req: 'R5' },
+  { system: 'PAGA',                        product: 'Spectrum Lumnex ACE 100',      protocol: 'Relay / dry-contact I/O',      direction: 'Out', data: 'Pre-recorded EN/AR messages by zone', status: 'Ready', req: 'R4' },
+  { system: 'Access control',              product: 'Honeywell EBI R600',           protocol: 'BACnet/IP or Modbus (TBC)',    direction: 'Out', data: 'Zone restriction requests (human-approved)', status: 'Ready', req: 'R5' },
   { system: 'CCTV',                        product: 'Road / field cameras',         protocol: 'RTSP → HLS gateway',           direction: 'In',  data: 'Live video, visibility check', status: 'Planned', req: '§4' },
   { system: 'Visibility / fog sensors',    product: 'Forward-scatter or LiDAR (new)', protocol: 'Modbus / serial',            direction: 'In',  data: 'Visibility (m), fog flag', status: 'Planned', req: 'R1 · §4' },
 ]

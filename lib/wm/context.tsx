@@ -145,6 +145,6 @@ export function useWm() {
 
 export const MODE_LABEL: Record<Mode, string> = {
   live:  'Live',
-  storm: 'Scenario · Shamal dust storm',
-  heat:  'Scenario · Summer heatwave',
+  storm: 'Shamal dust storm',
+  heat:  'Summer heatwave',
 }

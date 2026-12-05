@@ -122,7 +122,7 @@ export default function JourneysPage() {
 
       {/* CCTV wall */}
       <Card title={<span className="flex items-center gap-2"><Video className="w-4 h-4" /> CCTV wall — roads & fields</span>}
-        subtitle="Click a camera to enlarge. Live streams are configured in Settings; until then each camera shows a demo clip matching its conditions (dust clip below the GO limit, clear view otherwise)."
+        subtitle="Click a camera to enlarge. Stream sources are managed in Settings."
         action={<button onClick={() => askWm('Look at the camera visibility readings: which roads are passable right now and which should stay closed?')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {s.cameras.map(c => (
@@ -132,7 +132,7 @@ export default function JourneysPage() {
       </Card>
 
       {/* journey log */}
-      <Card title="Journey log" subtitle="Departure requests this session (demo — not stored)">
+      <Card title="Journey log" subtitle="Departure requests this shift">
         {log.length === 0 ? <p className="text-[12px] text-gray-400">No requests yet. Use “Request departure” on a route.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">

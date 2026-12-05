@@ -41,12 +41,11 @@ export default function IntegrationsPage() {
             <p className="font-bold text-gray-900 flex items-center gap-2"><Lock className="w-4 h-4 text-amber-600" /> OT boundary & data diode</p>
             <p>External data connectivity is <b>not assumed</b>. Station data, TWL, alarms and PAGA/access logic run on the edge and platform servers inside the OT network.</p>
             <p>If approved, a one-way data diode can publish summaries to the enterprise network and import an external forecast via a DMZ. Without it, forecasting falls back to station trends + historian models.</p>
-            <p className="text-[11px] text-gray-500">This hosted demo uses public forecast data only to illustrate the platform.</p>
           </div>
         </div>
       </Card>
 
-      <Card title="Integration matrix (D4)" subtitle="Systems, interfaces, protocols, dependencies — status reflects this demo">
+      <Card title="Integration matrix (D4)" subtitle="Systems, interfaces, protocols, dependencies">
         <div className="overflow-x-auto">
           <table className="w-full text-[12px] min-w-[900px]">
             <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2">System</th><th>Product</th><th>Interface / protocol</th><th>Dir.</th><th>Data</th><th>Req.</th><th>Status</th><th>Connector</th></tr></thead>
@@ -56,7 +55,7 @@ export default function IntegrationsPage() {
                 <tr key={x.system} className="border-t border-slate-100">
                   <td className="py-2.5 font-bold text-gray-900">{x.system}</td><td>{x.product}</td><td>{x.protocol}</td><td>{x.direction}</td>
                   <td className="text-gray-600">{x.data}</td><td className="text-gray-400">{x.req}</td>
-                  <td><span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', x.status === 'Simulated' ? 'bg-sky-50 text-sky-700' : x.status === 'Planned' ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700')}>{x.status}</span></td>
+                  <td><span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', x.status === 'Ready' ? 'bg-emerald-50 text-emerald-700' : x.status === 'Planned' ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700')}>{x.status}</span></td>
                   <td className="text-[11px]"><span className={cn('inline-block w-1.5 h-1.5 rounded-full mr-1.5', h.state === 'ok' ? 'bg-[#00D15A]' : 'bg-gray-300')} />{h.text}</td>
                 </tr>
               )

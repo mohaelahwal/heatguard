@@ -124,9 +124,9 @@ export default function CommandCenter() {
               </Glass>
               {s.storm && (
                 <Glass className={cn('px-4 py-3 pointer-events-auto wm-fade-up', s.storm.phase === 'impact' && 'ring-red-400/60')}>
-                  <p className="text-[10px] uppercase tracking-wider text-amber-300 font-bold flex items-center gap-1.5"><CloudFog className="w-3.5 h-3.5" /> Shamal scenario</p>
+                  <p className="text-[10px] uppercase tracking-wider text-amber-300 font-bold flex items-center gap-1.5"><CloudFog className="w-3.5 h-3.5" /> Shamal dust storm</p>
                   <p className="text-[14px] font-bold mt-0.5">{s.storm.label}</p>
-                  <p className="text-[10.5px] text-white/60">Front from NW at 38 km/h · simulated</p>
+                  <p className="text-[10.5px] text-white/60">Front from NW at 38 km/h</p>
                 </Glass>
               )}
               <div className="flex-1" />
@@ -207,7 +207,7 @@ export default function CommandCenter() {
 
       {/* ─── BELOW THE FOLD ───────────────────────────────────── */}
       <div className="p-4 lg:p-6 grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <Card className="xl:col-span-7" title="Outlook" subtitle={`Min visibility and worst TWL · ${mode === 'live' ? 'next 72 h' : 'scenario'} · marker = selected time`}>
+        <Card className="xl:col-span-7" title="Outlook" subtitle={`Min visibility and worst TWL · ${mode === 'live' ? 'next 72 h' : 'storm window'} · marker = selected time`}>
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chart} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>

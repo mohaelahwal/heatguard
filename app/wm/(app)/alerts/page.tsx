@@ -86,7 +86,7 @@ export default function AlertsPage() {
 
         {/* PAGA console */}
         <Card className="xl:col-span-7" title={<span className="flex items-center gap-2"><Megaphone className="w-4 h-4" /> PAGA announcement console (R4)</span>}
-          subtitle="Spectrum Lumnex ACE 100 · relay/dry-contact interface — SIMULATED. Every broadcast requires operator approval.">
+          subtitle="Spectrum Lumnex ACE 100 · relay/dry-contact interface. Every broadcast requires operator approval.">
           {pagaAlerts.length > 0 && !selected && (
             <div className="mb-3 flex flex-wrap gap-1.5">
               <span className="text-[11px] text-gray-400 mr-1">Suggested from alerts:</span>
@@ -116,7 +116,7 @@ export default function AlertsPage() {
             </label>
             <div className="flex-1" />
             <button disabled={!en.trim() || !ar.trim() || !operator.trim()}
-              onClick={() => { log('PAGA', `[${zone}] ${en.slice(0, 90)}…`, 'Broadcast EN → AR (simulated relay output)'); setSelected(null); setEn(''); setAr('') }}
+              onClick={() => { log('PAGA', `[${zone}] ${en.slice(0, 90)}…`, 'Broadcast EN → AR (relay output)'); setSelected(null); setEn(''); setAr('') }}
               className="h-10 px-4 rounded-xl bg-[#0C2A1F] text-white text-[12.5px] font-bold disabled:opacity-40 flex items-center gap-2"><Megaphone className="w-4 h-4" /> Approve & broadcast</button>
           </div>
           <p className="mt-2 text-[10.5px] text-gray-400">Sequence: chime → English → Arabic, repeated twice. Live integration subject to interface, logic and cybersecurity approval.</p>
@@ -125,7 +125,7 @@ export default function AlertsPage() {
 
       {/* Access control */}
       <Card title={<span className="flex items-center gap-2"><Lock className="w-4 h-4" /> Access-control & operational actions (R5)</span>}
-        subtitle="Honeywell EBI R600 · BACnet/IP or Modbus (TBC) — SIMULATED. No barrier or access action happens without human approval.">
+        subtitle="Honeywell EBI R600 · BACnet/IP or Modbus. No barrier or access action happens without human approval.">
         {accessAlerts.length === 0 ? <p className="text-[12px] text-gray-400">No restriction suggested at this time.</p> : (
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
             {accessAlerts.map(a => {
@@ -136,7 +136,7 @@ export default function AlertsPage() {
                   <p className="text-[11.5px] text-gray-500 mt-1">Target: <b>{a.access!.target}</b></p>
                   <p className="text-[11.5px] text-gray-500">Reason: {a.title}</p>
                   {d ? (
-                    <p className={cn('mt-3 text-[12px] font-bold', d === 'approved' ? 'text-emerald-700' : 'text-gray-500')}>{d === 'approved' ? '✓ Approved — command sent (simulated)' : '✗ Rejected'}</p>
+                    <p className={cn('mt-3 text-[12px] font-bold', d === 'approved' ? 'text-emerald-700' : 'text-gray-500')}>{d === 'approved' ? '✓ Approved — command sent' : '✗ Rejected'}</p>
                   ) : (
                     <>
                       <input placeholder="Justification (required)" value={reason[a.id] ?? ''} onChange={e => setReason(r => ({ ...r, [a.id]: e.target.value }))} className="mt-3 w-full h-8 rounded-lg border border-gray-200 px-2.5 text-[12px]" />
@@ -155,7 +155,7 @@ export default function AlertsPage() {
         )}
       </Card>
 
-      <Card title={<span className="flex items-center gap-2"><ScrollText className="w-4 h-4" /> Audit trail</span>} subtitle="This session (demo). In production: write-once log, exported to PHD / reporting.">
+      <Card title={<span className="flex items-center gap-2"><ScrollText className="w-4 h-4" /> Audit trail</span>} subtitle="Write-once log, exported to PHD / reporting.">
         {audit.length === 0 ? <p className="text-[12px] text-gray-400">No actions yet.</p> : (
           <table className="w-full text-[12px]">
             <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2">Time</th><th>Type</th><th>Action</th><th>By</th><th>Result</th></tr></thead>

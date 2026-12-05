@@ -25,8 +25,8 @@ export default function TwlPage() {
     <div className="space-y-5">
       {allClear && mode !== 'heat' && (
         <div className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 flex flex-wrap items-center gap-3 text-[12px] text-amber-800">
-          <Info className="w-4 h-4" /> All stations are Unrestricted under current conditions ({s.plant.ta}°C). Switch to the summer heatwave scenario to demonstrate TWL zones and controls.
-          <button onClick={() => setMode('heat')} className="ml-auto flex items-center gap-1.5 font-bold bg-amber-500 text-white rounded-xl px-3 py-1.5"><Flame className="w-3.5 h-3.5" /> Heatwave scenario</button>
+          <Info className="w-4 h-4" /> All stations are Unrestricted under current conditions ({s.plant.ta}°C). Switch to Heatwave to view TWL zones and controls.
+          <button onClick={() => setMode('heat')} className="ml-auto flex items-center gap-1.5 font-bold bg-amber-500 text-white rounded-xl px-3 py-1.5"><Flame className="w-3.5 h-3.5" /> Heatwave</button>
         </div>
       )}
 
@@ -54,7 +54,7 @@ export default function TwlPage() {
           )
         })}
       </div>
-      <p className="text-[11px] text-gray-400 -mt-2">Controls are configurable to match customer-approved procedures (saved in this browser for the demo).</p>
+      <p className="text-[11px] text-gray-400 -mt-2">Controls are configurable to match customer-approved procedures (saved in this browser).</p>
 
       <div className="grid xl:grid-cols-12 gap-5">
         <Card className="xl:col-span-5" title="TWL by station" subtitle="Lower = more heat stress">

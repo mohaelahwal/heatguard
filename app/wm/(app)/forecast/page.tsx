@@ -80,7 +80,7 @@ export default function ForecastPage() {
 
   return (
     <div className="space-y-5">
-      <Card title="Predictive outlook" subtitle={`${mode === 'live' ? 'Next 72 h from the live forecast' : 'Scenario timeline'} · worst TWL (green) and lowest visibility (sand) across all stations`}
+      <Card title="Predictive outlook" subtitle={`${mode === 'live' ? 'Next 72 h from the live forecast' : 'Storm window'} · worst TWL (green) and lowest visibility (sand) across all stations`}
         action={<button onClick={() => askWm('Give me the predictive outlook: when do conditions get worse, how bad, and what should we prepare and when?')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
         <div className="h-[320px]">
           <ResponsiveContainer width="100%" height="100%">
@@ -126,7 +126,7 @@ export default function ForecastPage() {
       </div>
 
       <Card title={<span className="flex items-center gap-2"><History className="w-4 h-4" /> Event replay · last 7 days</span>}
-        subtitle="Model analysis for the site — stands in for the Honeywell PHD historian in this demo">
+        subtitle="Site history — last 7 days">
         {histErr && <p className="text-[12px] text-red-600">History unavailable: {histErr}</p>}
         {!hist && !histErr && <p className="text-[12px] text-gray-400">Loading history…</p>}
         {hist && (

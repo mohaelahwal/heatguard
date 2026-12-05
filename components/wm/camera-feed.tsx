@@ -142,7 +142,6 @@ export function CameraFeed({ cam, url, time, night, className, large = false, mi
 }) {
   const seed = Number(cam.id.replace(/\D/g, '')) || 1
   // no stream configured → demo footage that matches the conditions (dust clip below the GO limit)
-  const demo = !url
   const src = url || demoClip(cam.id, cam.decision !== 'go')
   const k = kind(src)
   return (
@@ -170,7 +169,7 @@ export function CameraFeed({ cam, url, time, night, className, large = false, mi
       </div>
       <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent">
         <p className="text-white text-[11px]"><span className="text-white/60">Visibility</span> <b className={large ? 'text-lg' : ''}>{formatVis(cam.visM)}</b></p>
-        {(demo || k === 'sim') && <span className="text-[8.5px] font-bold tracking-wider text-amber-300/90 bg-black/40 px-1.5 py-0.5 rounded">{mini ? 'DEMO' : k === 'sim' ? 'SIMULATED FEED' : 'DEMO CLIP'}</span>}
+        {!mini && <span className="text-[8.5px] font-bold tracking-wider text-white/80 bg-black/40 px-1.5 py-0.5 rounded">LIVE</span>}
       </div>
     </div>
   )

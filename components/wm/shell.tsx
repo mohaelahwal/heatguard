@@ -5,11 +5,11 @@ import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import {
   LayoutDashboard, Video, RadioTower, Thermometer, TrendingUp, Megaphone,
-  Network, FileText, Settings, LogOut, Menu, X, Bell, TriangleAlert,
+  Network, FileText, Settings, LogOut, Menu, X, Bell,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { HeatGuardLogo } from '@/components/HeatGuardLogo'
-import { useWm, MODE_LABEL } from '@/lib/wm/context'
+import { useWm } from '@/lib/wm/context'
 import { logoutWmUser } from '@/lib/actions/wm-auth'
 import { ModeSwitch, Timeline } from './ui'
 
@@ -64,7 +64,7 @@ function Brand() {
 export function WmShell({ children, email }: { children: React.ReactNode; email: string | null }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
-  const { snapshot, mode, liveError } = useWm()
+  const { snapshot } = useWm()
   const title = NAV.find(n => (n.href === '/wm' ? pathname === '/wm' || pathname === '/' : pathname.startsWith(n.href)))?.label ?? 'Command Center'
   const alertCount = snapshot?.alerts.filter(a => a.severity !== 'info').length ?? 0
   const fullBleed = pathname === '/wm' || pathname === '/'
@@ -103,14 +103,6 @@ export function WmShell({ children, email }: { children: React.ReactNode; email:
             <h1 className="text-[15px] font-bold text-gray-900 truncate">{title}</h1>
             <div className="hidden md:block"><ModeSwitch /></div>
             <div className="flex-1" />
-            {mode !== 'live' && (
-              <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 ring-1 ring-amber-200 rounded-full px-2.5 py-1">
-                <TriangleAlert className="w-3.5 h-3.5" /> SIMULATION — {MODE_LABEL[mode].replace('Scenario · ', '')}
-              </span>
-            )}
-            {liveError && mode === 'live' && (
-              <span className="hidden md:inline text-[11px] text-red-600">Live data unavailable — showing fallback</span>
-            )}
             <Link href="/wm/alerts" className="relative w-9 h-9 rounded-xl hover:bg-slate-100 flex items-center justify-center" aria-label="Alerts">
               <Bell className="w-4.5 h-4.5 text-gray-600" />
               {alertCount > 0 && <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">{alertCount}</span>}
