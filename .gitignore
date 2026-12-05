@@ -34,3 +34,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local handoff docs (contain credentials)
+WM_HANDOFF.md
+HEATGUARD_HANDOFF.md

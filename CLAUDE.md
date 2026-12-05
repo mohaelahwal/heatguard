@@ -21,6 +21,7 @@ Before running, copy `.env.local.example` → `.env.local` and fill in Supabase 
 | `manager` | Web dashboard (desktop-first) | `/dashboard` |
 | `worker` | Mobile PWA (iPhone-style) | `/app` |
 | `nurse` | Mobile PWA (same shell as worker) | `/app` |
+| any Supabase user (optional allow-list) | **Heatguard Weather Monitoring** command center | `/wm` · `wm.heatguard.ae` |
 
 Middleware at [middleware.ts](middleware.ts) handles auth gating and role-based redirects. Unauthenticated users go to `/login`. After OAuth callback (`/auth/callback`) users are redirected to their role's area.
 
@@ -124,3 +125,20 @@ return () => supabase.removeChannel(channel)
 ## Android Integration Goals
 - Connect the Android app to the existing Supabase instance.
 - Mirror the dashboard logic for [Feature X].
+
+## Heatguard Weather Monitoring (`/wm`, wm.heatguard.ae)
+
+A separate product on the same codebase: a weather, dust, visibility and heat-stress command centre for a desert gas plant in Al Dhafra, Abu Dhabi. **Full details, credentials and working rules are in the local, git-ignored `WM_HANDOFF.md`. Read it first.**
+
+- **Routing/auth:** `middleware.ts` has `wmGuard()`.
+  - `wm.*` hosts are rewritten to `/wm/*`.
+  - `/api/wm/*` needs the signed `wm_session` cookie (`lib/wm/session.ts`). Login is in `lib/actions/wm-auth.ts`.
+- **Code:** `app/wm/`, `app/api/wm/` (chat, speak, transcribe, translate), `components/wm/` and `lib/wm/` (config, context, snapshot, storm, physics, weather, page-info).
+- **State:** `useWm()` covers mode (live/storm/heat), `hour` over a 7-day horizon (168 h), snapshot, strip and settings.
+- **3D:** `components/wm/plant-scene.tsx` (three + @react-three/fiber/drei). **Maps:** `components/wm/region-map.tsx` (MapLibre + OpenFreeMap, no Google).
+- **Rules:**
+  - No client name or branding.
+  - No "simulation/demo" wording in the UI or the AI.
+  - Location is Abu Dhabi.
+  - Push to `main` only when the user says "push".
+- **Before pushing:** `npx tsc --noEmit -p .`, `npx eslint components/wm app/wm app/api/wm lib/wm`, then `npm run build`.
