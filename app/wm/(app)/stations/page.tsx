@@ -15,10 +15,12 @@ const SENSORS: SensorKey[] = ['ta', 'rh', 'wind', 'pressure', 'solar', 'globe', 
 
 const GAPS = [
   { gap: 'No black-globe temperature at any station', impact: 'TWL uses an estimated globe temperature (from solar radiation & wind) — conservative but not measured.', fix: '13 × black-globe / TWL sensor (one per station) or WBGT-TWL monitors at work fronts', req: 'R1 · R2' },
-  { gap: 'No visibility / fog sensors', impact: 'Journey decisions rely on modelled visibility and CCTV checks.', fix: '5 × forward-scatter visibility sensors (one per route) + 2 at plant gates; optional LiDAR fog/dust detection at main gate', req: 'R1 · §4' },
-  { gap: 'No dust / PM10 measurement', impact: 'Dust exposure and storm arrival use CAMS model data.', fix: '2 × optical PM10/dust monitors (plant + upwind well pad)', req: 'R1' },
-  { gap: 'Well pads: no solar radiation or pressure', impact: 'Globe estimate at well pads borrows main-plant solar data.', fix: 'Add pyranometer to 3 representative well-pad stations', req: 'R1 · R2' },
-  { gap: 'Well-pad comms path unverified (WP-07 stale)', impact: 'Stations drop out of decisions while offline.', fix: 'Validate well-pad links; add store-and-forward at gateway; health alarms to DCS', req: 'R1 · R6' },
+  { gap: 'No visibility / fog sensors', impact: 'Journey decisions rely on modelled visibility and CCTV checks.', fix: '6 × forward-scatter visibility sensors (one per journey route + one at the main plant)', req: 'R1 · §4' },
+  { gap: 'No dust / PM10 measurement', impact: 'Dust exposure and storm arrival use model data.', fix: 'Optional optical PM10 monitor for exposure and PPE decisions', req: 'R1' },
+  { gap: 'Well-pad stations wired analogue to Fire & Gas', impact: 'Muir Matheson values (4–20 mA) go to the F&G system only, not to a network interface.', fix: 'Read the values read-only from F&G or the DCS; otherwise loop isolators + remote I/O at each pad under MOC', req: 'R1 · R6' },
+  { gap: 'Main-plant data taken through NM10 software', impact: 'A PC application between the station and the edge adds a failure point.', fix: 'Read each MAWS301 at its logger through a spare serial port and gateway; keep NM10 export as fallback', req: 'R1' },
+  { gap: 'No local TWL indication in the field', impact: 'Workers rely on radio and PAGA to know the current zone.', fix: '13 × Ex-rated LED TWL beacons, one per station, driven automatically by the zone', req: 'R2' },
+  { gap: 'Well pads: no solar radiation or pressure', impact: 'Globe estimate at well pads borrows main-plant solar data.', fix: 'Black-globe sensors close most of this gap; pyranometers optional after survey', req: 'R1 · R2' },
 ]
 
 export default function StationsPage() {

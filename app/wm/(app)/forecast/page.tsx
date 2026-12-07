@@ -161,10 +161,10 @@ export default function ForecastPage() {
       <Card tone="mint" title={<span className="flex items-center gap-2"><Brain className="w-4 h-4" /> Predictive analytics — model card (D6)</span>}>
         <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4 text-[12px] text-gray-600 leading-relaxed">
           {[
-            ['Methods', 'Physics first: NWP forecast (ECMWF/GFS blend) → station-level TWL & visibility. Station bias correction learned from the PHD historian (gradient-boosted regression per station). 0–6 h nowcast blends live station trends with the forecast. Dust: CAMS aerosol forecast + front tracking.'],
+            ['Methods', 'On-premises (no external route): 0–6 h nowcast from live station trends; up to 72 h from models trained on PHD history (gradient-boosted regression per station). Where ADNOC accepts a method to bring in forecast files, NWP (ECMWF/GFS) and CAMS dust extend the outlook to 7 days with station bias correction. This reference system uses NWP.'],
             ['Data required', 'Historian weather tags per station (≥ 2 summers, 1–10 min), black-globe & visibility sensor data once installed, incident & work-stoppage logs for validation, CCTV-derived visibility labels.'],
             ['Outputs', 'Hourly TWL zone per station (7 days), journey GO/CAUTION/STOP per route, storm arrival ETA, gust windows for lifting, risk windows & emerging-risk alerts, natural-language briefings via the AI assistant.'],
-            ['Limitations & validation', 'Model data is coarse (km-scale) and cannot resolve local dust plumes; estimated globe temperature adds uncertainty. Validation: back-test on historian data (TWL MAE, zone-transition hit rate & false-alarm rate, visibility categorical skill), then a shadow-mode period before alerts go live.'],
+            ['Limitations & validation', 'Without NWP, onset of frontal events such as a shamal is forecast with less lead time; NWP data is coarse (km-scale) and cannot resolve local dust plumes; estimated globe temperature adds uncertainty. Validation: back-test on historian data (TWL MAE, zone-transition hit rate & false-alarm rate, visibility categorical skill), then a shadow-mode period before alerts go live.'],
           ].map(([h, t]) => (
             <div key={h} className="rounded-2xl bg-slate-50 p-4"><p className="font-bold text-gray-900 mb-1">{h}</p><p>{t}</p></div>
           ))}

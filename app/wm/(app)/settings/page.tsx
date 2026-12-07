@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { RotateCcw, Video, SlidersHorizontal, Volume2, Check } from 'lucide-react'
+import { RotateCcw, Video, SlidersHorizontal, Volume2, Check, Zap, Lightbulb } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { useWm, type WmSettings } from '@/lib/wm/context'
-import { CAMERAS, type Thresholds } from '@/lib/wm/config'
+import { CAMERAS, CAUSE_EFFECT, type Thresholds } from '@/lib/wm/config'
 import { Card } from '@/components/wm/ui'
 
 const FIELDS: { key: keyof Thresholds; label: string; unit: string; help: string }[] = [
@@ -16,6 +17,59 @@ const FIELDS: { key: keyof Thresholds; label: string; unit: string; help: string
 ]
 
 const VOICES: WmSettings['voice'][] = ['alloy', 'verse', 'sage', 'coral']
+
+function ModeSwitch({ auto, disabled, onChange }: { auto: boolean; disabled: boolean; onChange: (auto: boolean) => void }) {
+  return (
+    <div className={cn('inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold', disabled && 'opacity-50')}>
+      <button disabled={disabled} onClick={() => onChange(false)} className={cn('px-2.5 py-1 rounded-md', !auto ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500')}>Approval</button>
+      <button disabled={disabled} onClick={() => onChange(true)} className={cn('px-2.5 py-1 rounded-md', auto ? 'bg-[#0C2A1F] text-[#00D15A]' : 'text-gray-500')}>Auto</button>
+    </div>
+  )
+}
+
+function AutomationCard() {
+  const { settings, updateSettings } = useWm()
+  const a = settings.automation
+  const hasRef = a.approvalRef.trim().length > 0
+  const on = a.enabled && hasRef
+  const set = (patch: Partial<typeof a>) => updateSettings({ automation: { ...a, ...patch } })
+  const setRow = (id: string, key: 'paga' | 'access', auto: boolean) =>
+    set({ rows: { ...a.rows, [id]: { ...a.rows[id], [key]: auto } } })
+
+  return (
+    <Card title={<span className="flex items-center gap-2"><Zap className="w-4 h-4" /> Automatic actions · cause &amp; effect (R4 · R5)</span>}
+      subtitle="Every PAGA announcement and access action needs operator approval by default. A row can run automatically once the HSE-approved cause-and-effect matrix is in force.">
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-slate-50 p-3.5">
+        <label className="text-[11px] font-semibold text-gray-500">HSE-approved C&amp;E reference
+          <input value={a.approvalRef} onChange={e => set({ approvalRef: e.target.value })} placeholder="e.g. C&E document no. and revision"
+            className="mt-1 block w-72 h-9 rounded-xl border border-gray-200 bg-white px-3 text-[12.5px]" />
+        </label>
+        <button disabled={!hasRef} onClick={() => set({ enabled: !a.enabled })}
+          className={cn('h-9 px-4 rounded-xl text-[12.5px] font-bold disabled:opacity-40', on ? 'bg-[#0C2A1F] text-[#00D15A]' : 'bg-white ring-1 ring-gray-200 text-gray-700')}>
+          {on ? 'Automatic mode on' : 'Automatic mode off'}
+        </button>
+        <p className="text-[11px] text-gray-400 basis-full">Enter the approved C&amp;E reference to enable automatic mode. Every automatic action is logged in the audit trail, shown to the operator and can be cancelled or released.</p>
+      </div>
+      <div className="overflow-x-auto mt-3">
+        <table className="w-full text-[12px] min-w-[860px]">
+          <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2 w-14">Row</th><th>Cause</th><th>PAGA effect</th><th className="w-[150px]">PAGA mode</th><th>Access effect (EBI)</th><th className="w-[150px]">Access mode</th><th>Beacon</th></tr></thead>
+          <tbody>{CAUSE_EFFECT.map(ce => (
+            <tr key={ce.id} className="border-t border-slate-100 align-middle">
+              <td className="py-2 font-bold">{ce.id}</td>
+              <td className="font-semibold text-gray-900">{ce.cause}</td>
+              <td className="text-gray-600">{ce.paga ?? '—'}</td>
+              <td>{ce.paga && <ModeSwitch auto={!!a.rows[ce.id]?.paga} disabled={!on} onChange={v => setRow(ce.id, 'paga', v)} />}</td>
+              <td className="text-gray-600">{ce.access ?? '—'}</td>
+              <td>{ce.access && <ModeSwitch auto={!!a.rows[ce.id]?.access} disabled={!on} onChange={v => setRow(ce.id, 'access', v)} />}</td>
+              <td className="text-gray-600">{ce.beacon ? <span className="inline-flex items-center gap-1"><Lightbulb className="w-3.5 h-3.5 text-amber-500" />{ce.beacon}</span> : '—'}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-[11px] text-gray-400">Beacons are indication only and always follow the TWL zone. Live automatic outputs follow ADNOC&apos;s safety logic review, with a SIL assessment where HSE requires it; they can run in an industrial safety controller instead of the edge servers.</p>
+    </Card>
+  )
+}
 
 export default function SettingsPage() {
   const { settings, updateSettings, resetSettings } = useWm()
@@ -41,6 +95,8 @@ export default function SettingsPage() {
           ))}
         </div>
       </Card>
+
+      <AutomationCard />
 
       <Card title={<span className="flex items-center gap-2"><Video className="w-4 h-4" /> CCTV streams</span>}
         subtitle="Paste a stream link per camera: HLS (.m3u8), MP4/WebM, YouTube or Vimeo. Leave empty to use the default feed. Saved in this browser.">

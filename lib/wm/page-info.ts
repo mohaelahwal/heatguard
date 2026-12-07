@@ -42,7 +42,7 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     doc: [
       { title: '13-station network', desc: '4 × Vaisala MAWS301 (main plant) and 9 × Muir Matheson (well pads).', ref: 'R1' },
       { title: 'Sensor coverage & data gaps', desc: 'Which parameters are measured where, and the instruments needed to close gaps.', ref: 'R1 · D3' },
-      { title: 'Comms paths', desc: 'Plant fibre → NM10 and well-pad links, with health per station.', ref: 'D3' },
+      { title: 'Data taken at the station', desc: 'MAWS301 read at the station logger (NM10 as fallback); well-pad values read from the Fire & Gas system.', ref: 'R1 · D3' },
     ],
     extra: [
       { title: 'Station map with road network', desc: 'Stations coloured by condition, routes coloured by journey decision.' },
@@ -57,6 +57,7 @@ export const PAGE_INFO: Record<string, PageInfo> = {
       { title: 'TWL calculation', desc: 'Heat-balance TWL from dry bulb, humidity, wind, globe temperature and pressure.', ref: 'R2 · D5' },
       { title: 'Zones & alerting logic', desc: 'Unrestricted / Acclimatisation / Buffer / Withdrawal thresholds trigger alerts.', ref: 'D5' },
       { title: 'Configurable controls', desc: 'Work/rest, hydration and controls editable to match approved procedures.', ref: 'R2' },
+      { title: 'Field TWL beacons', desc: 'An Ex-rated beacon at each station shows the zone colour to people in the field.', ref: 'R2' },
     ],
     extra: [
       { title: 'Globe estimation', desc: 'Where no black-globe sensor exists, globe temperature is estimated from solar and wind (marked “est.”).' },
@@ -68,7 +69,7 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     title: 'Predictive & AI',
     intro: 'Forecast-driven risk windows and early signals, plus history replay.',
     doc: [
-      { title: 'Predictive analytics', desc: 'Visibility, dust, gusts and TWL forecast across all stations.', ref: 'R3 · D6' },
+      { title: 'Predictive analytics', desc: 'Visibility, dust, gusts and TWL forecast across all stations; site-based forecasting when there is no external route.', ref: 'R3 · D6' },
       { title: 'Risk windows', desc: 'Automatically detected periods of STOP, convoy rules and crane limits.', ref: 'R3' },
       { title: 'Model card', desc: 'Inputs, method, limitations and validation approach.', ref: 'D6' },
     ],
@@ -80,10 +81,11 @@ export const PAGE_INFO: Record<string, PageInfo> = {
   },
   '/wm/alerts': {
     title: 'Alerts & PAGA',
-    intro: 'Active alerts, bilingual PAGA announcements and human-approved access actions.',
+    intro: 'Active alerts, NCM warnings, PAGA announcements and access actions, by operator approval or the approved cause & effect.',
     doc: [
-      { title: 'PAGA announcements', desc: 'EN/AR messages by zone via the PAGA relay interface; operator approval required.', ref: 'R4' },
-      { title: 'Access-control actions', desc: 'Barrier and zone-restriction requests, never executed without human approval.', ref: 'R5' },
+      { title: 'PAGA announcements', desc: 'EN/HI/AR messages by zone via the PAGA relay interface; operator approval, or automatic per the HSE-approved cause & effect.', ref: 'R4' },
+      { title: 'Access-control actions', desc: 'Barrier and zone-restriction actions; automatic blocking per approved C&E row, with operator release at any time.', ref: 'R5' },
+      { title: 'NCM weather warnings', desc: 'Heavy-rain and high-wind warnings from the National Center of Meteorology, with PAGA messages.', ref: 'R3 · R4' },
       { title: 'Alert management', desc: 'Critical / warning alerts with acknowledgement.', ref: 'R3 · R6' },
     ],
     extra: [
@@ -98,7 +100,8 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     doc: [
       { title: 'Solution architecture', desc: 'Field → edge → comms → integration → analytics → UI.', ref: 'D1' },
       { title: 'Integration matrix', desc: 'DCS Experion R530, PHD historian, PAGA, EBI access control, stations, CCTV.', ref: 'D4 · R6' },
-      { title: 'OT security approach', desc: 'On-premises safety logic; optional one-way data diode.', ref: 'D7' },
+      { title: 'OT security approach', desc: 'On-premises by default with no external route; outside data only through ADNOC-accepted methods.', ref: 'D7' },
+      { title: 'Station data at source', desc: 'MAWS301 read at the logger; well-pad values from the Fire & Gas system or DCS.', ref: 'R1' },
     ],
     extra: [
       { title: 'Connector health', desc: 'Polling status and latency per interface.' },
@@ -120,8 +123,9 @@ export const PAGE_INFO: Record<string, PageInfo> = {
   },
   '/wm/settings': {
     title: 'Settings',
-    intro: 'Decision limits, camera streams and the AI voice.',
+    intro: 'Decision limits, automatic actions, camera streams and the AI voice.',
     doc: [
+      { title: 'Cause & effect matrix', desc: 'Approval or automatic mode per row for PAGA and barrier actions, enabled with the HSE-approved C&E reference.', ref: 'R4 · R5' },
       { title: 'Configurable thresholds', desc: 'Journey visibility limits, crane gust limits and dust levels.', ref: '§4 · R3' },
       { title: 'CCTV stream sources', desc: 'HLS / MP4 / YouTube / Vimeo per camera (RTSP via gateway).', ref: '§4' },
     ],

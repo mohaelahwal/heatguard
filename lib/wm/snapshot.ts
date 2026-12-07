@@ -37,11 +37,103 @@ export type Severity = 'critical' | 'warning' | 'info'
 export interface Alert {
   id: string
   severity: Severity
-  category: 'TWL' | 'Visibility' | 'Wind' | 'Dust' | 'Comms' | 'Storm'
+  category: 'TWL' | 'Visibility' | 'Wind' | 'Dust' | 'Comms' | 'Storm' | 'NCM'
   title: string
   detail: string
   paga?: { zone: string; en: string; hi: string; ar: string }
   access?: { action: string; target: string }
+}
+
+/* ── NCM weather warnings (heavy rain, high wind) ───────────────── */
+
+export type NcmKind = 'wind' | 'rain'
+export type NcmLevel = 'yellow' | 'orange' | 'red'
+
+export interface NcmWarning {
+  id: string
+  kind: NcmKind
+  level: NcmLevel
+  /** site-local "YYYY-MM-DDTHH:mm" */
+  from: string
+  to: string
+  /** e.g. "gusts up to 78 km/h" */
+  peak: string
+  /** forecast = raised from the site forecast in NCM format; operator = NCM bulletin entered in the control room */
+  source: 'forecast' | 'operator'
+}
+
+export const NCM_LEVEL_LABEL: Record<NcmLevel, string> = { yellow: 'Yellow', orange: 'Orange', red: 'Red' }
+export const NCM_KIND_LABEL: Record<NcmKind, string> = { wind: 'Strong winds', rain: 'Heavy rain / thunderstorms' }
+
+const NCM_PAGA: Record<NcmKind, { en: string; ar: string; hi: string }> = {
+  wind: {
+    en: 'Attention all personnel. The National Center of Meteorology has issued a weather warning for strong winds in the Al Dhafra Region. Secure loose materials, stop work at height when instructed and drive with care.',
+    ar: 'انتباه لجميع العاملين. أصدر المركز الوطني للأرصاد تحذيراً من رياح قوية في منطقة الظفرة. قوموا بتأمين المواد السائبة، وأوقفوا العمل على المرتفعات عند التوجيه، وقودوا بحذر.',
+    hi: 'सभी कर्मी ध्यान दें। राष्ट्रीय मौसम विज्ञान केंद्र ने अल धफ़रा क्षेत्र में तेज़ हवाओं की चेतावनी जारी की है। ढीली सामग्री सुरक्षित करें, निर्देश मिलने पर ऊँचाई पर काम बंद करें और सावधानी से वाहन चलाएँ।',
+  },
+  rain: {
+    en: 'Attention all personnel. The National Center of Meteorology has issued a weather warning for heavy rain and possible thunderstorms. Keep away from low-lying areas and wadis, drive slowly and stay away from electrical equipment in the open.',
+    ar: 'انتباه لجميع العاملين. أصدر المركز الوطني للأرصاد تحذيراً من أمطار غزيرة واحتمال حدوث عواصف رعدية. ابتعدوا عن المناطق المنخفضة والأودية، وقودوا ببطء، وابتعدوا عن المعدات الكهربائية في الأماكن المفتوحة.',
+    hi: 'सभी कर्मी ध्यान दें। राष्ट्रीय मौसम विज्ञान केंद्र ने भारी बारिश और संभावित आंधी-तूफ़ान की चेतावनी जारी की है। निचले इलाकों और वादियों से दूर रहें, धीरे वाहन चलाएँ और खुले में बिजली के उपकरणों से दूर रहें।',
+  },
+}
+
+/** Alert (with PAGA text) for an NCM warning; used for forecast-raised and operator-entered warnings alike. */
+export function ncmAlert(w: NcmWarning): Alert {
+  const span = `${w.from.slice(11, 16)}–${w.to.slice(11, 16)}`
+  return {
+    id: `ncm-${w.id}`,
+    severity: w.level === 'red' ? 'critical' : w.level === 'orange' ? 'warning' : 'info',
+    category: 'NCM',
+    title: `NCM ${NCM_LEVEL_LABEL[w.level]} warning · ${NCM_KIND_LABEL[w.kind]}`,
+    detail: `Al Dhafra Region · ${span} · ${w.peak}. ${w.kind === 'wind' ? 'Secure loose materials, review lifts and work at height, plan journeys.' : 'Avoid low-lying areas and wadis, review journeys and outdoor electrical work.'} Source: ${w.source === 'operator' ? 'NCM bulletin, entered by the control room' : 'site forecast, in NCM format until the NCM feed is connected'}.`,
+    paga: { zone: 'Plant-wide', ...NCM_PAGA[w.kind] },
+  }
+}
+
+const HEAVY_RAIN_CODES = new Set([65, 82, 95, 96, 99])
+const RAIN_CODES = new Set([63, 81])
+
+/** Raise NCM-format warnings from the site forecast: an event within the next 12 h, or one in progress. */
+function ncmFromForecast(baseHours: BaseHour[], h: number, mode: Mode): NcmWarning[] {
+  const gustAt = (k: number) => {
+    const b = baseHours[k]
+    let g = b.gustKmh * 1.1
+    if (mode === 'storm') { const s = stormAt(0, 0, k); if (s.gustKmh != null) g = Math.max(g, s.gustKmh) }
+    return g
+  }
+  const windLevel = (k: number): NcmLevel | null => {
+    const g = gustAt(k)
+    return g >= 85 ? 'red' : g >= 60 ? 'orange' : g >= 45 ? 'yellow' : null
+  }
+  const rainLevel = (k: number): NcmLevel | null => {
+    const c = baseHours[k].code
+    return HEAVY_RAIN_CODES.has(c) ? 'orange' : RAIN_CODES.has(c) ? 'yellow' : null
+  }
+  const rank: Record<NcmLevel, number> = { yellow: 1, orange: 2, red: 3 }
+  const out: NcmWarning[] = []
+  for (const [kind, levelAt] of [['wind', windLevel], ['rain', rainLevel]] as const) {
+    let k0 = -1
+    for (let k = h; k < Math.min(baseHours.length, h + 13); k++) if (levelAt(k)) { k0 = k; break }
+    if (k0 < 0) continue
+    let start = k0, end = k0
+    while (start > 0 && levelAt(start - 1)) start--
+    while (end < baseHours.length - 1 && levelAt(end + 1)) end++
+    let level: NcmLevel = 'yellow', peak = 0
+    for (let k = start; k <= end; k++) {
+      const l = levelAt(k)!
+      if (rank[l] > rank[level]) level = l
+      if (kind === 'wind') peak = Math.max(peak, gustAt(k))
+    }
+    const to = baseHours[Math.min(baseHours.length - 1, end + 1)].time
+    out.push({
+      id: `${kind}-${baseHours[start].time.slice(0, 13)}`, kind, level,
+      from: baseHours[start].time, to,
+      peak: kind === 'wind' ? `gusts up to ${Math.round(peak)} km/h` : 'heavy rain possible',
+      source: 'forecast',
+    })
+  }
+  return out
 }
 
 export interface MusterStatus { id: string; name: string; status: 'upwind' | 'crosswind' | 'downwind' }
@@ -61,6 +153,7 @@ export interface Snapshot {
   alerts: Alert[]
   muster: MusterStatus[]
   storm: ReturnType<typeof stormPhase> | null
+  ncm: NcmWarning[]
 }
 
 /* deterministic pseudo-random per id */
@@ -190,16 +283,17 @@ export function computeSnapshot(
   })
 
   const storm = mode === 'storm' ? stormPhase(h) : null
-  const alerts = buildAlerts({ stations, routes, plant, storm, thresholds })
+  const ncm = ncmFromForecast(baseHours, h, mode)
+  const alerts = buildAlerts({ stations, routes, plant, storm, thresholds, ncm })
 
-  return { hour: h, time: base.time, mode, stations, plant, routes, cameras, alerts, muster, storm }
+  return { hour: h, time: base.time, mode, stations, plant, routes, cameras, alerts, muster, storm, ncm }
 }
 
 /* ── Alerts + PAGA (EN/AR) + access-control suggestions ─────────── */
 
 function buildAlerts(p: {
   stations: StationReading[]; routes: RouteStatus[]
-  plant: Snapshot['plant']; storm: Snapshot['storm']; thresholds: Thresholds
+  plant: Snapshot['plant']; storm: Snapshot['storm']; thresholds: Thresholds; ncm: NcmWarning[]
 }): Alert[] {
   const out: Alert[] = []
   const t = p.thresholds
@@ -311,8 +405,14 @@ function buildAlerts(p: {
     })
   }
 
+  for (const w of p.ncm) out.push(ncmAlert(w))
+
+  return sortAlerts(out)
+}
+
+export function sortAlerts(out: Alert[]): Alert[] {
   const rank: Record<Severity, number> = { critical: 0, warning: 1, info: 2 }
-  return out.sort((a, b) => rank[a.severity] - rank[b.severity])
+  return [...out].sort((a, b) => rank[a.severity] - rank[b.severity])
 }
 
 function round1(x: number) { return Math.round(x * 10) / 10 }
@@ -325,6 +425,7 @@ export function snapshotSummary(s: Snapshot, label: string): string {
   const routes = s.routes.map(r => `${r.id} ${r.name}: ${r.decision.toUpperCase()} (min vis ${formatVis(r.minVisM)} at ${r.limiting}${r.clearsInH ? `, clears in ~${r.clearsInH} h` : ''})`).join('\n')
   const alerts = s.alerts.map(a => `[${a.severity}] ${a.title} — ${a.detail}`).join('\n') || 'none'
   const muster = s.muster.map(m => `${m.name}: ${m.status}`).join(', ')
+  const ncm = s.ncm.map(w => `${NCM_LEVEL_LABEL[w.level]} ${NCM_KIND_LABEL[w.kind]} ${w.from.slice(11, 16)}–${w.to.slice(11, 16)} (${w.peak}; ${w.source === 'operator' ? 'NCM bulletin entered by control room' : 'raised from site forecast'})`).join('; ') || 'none'
   return `${label} · ${s.time} (site time) · mode ${s.mode.toUpperCase()}${s.storm ? ` · storm: ${s.storm.label}` : ''}
 PLANT: Ta ${s.plant.ta}°C RH ${s.plant.rh}% wind ${s.plant.windKmh} km/h from ${compass(s.plant.windDir)} gust ${s.plant.gustKmh} · worst TWL ${s.plant.minTwl} (${s.plant.worstZone}) · min vis ${formatVis(s.plant.minVisM)} · max dust ${s.plant.maxDust} µg/m³ · stations online ${s.plant.online}/${s.plant.total}
 STATIONS:
@@ -332,6 +433,7 @@ ${st}
 ROUTES:
 ${routes}
 H2S MUSTER (wind-based): ${muster}
+NCM WEATHER WARNINGS: ${ncm}
 ALERTS:
 ${alerts}`
 }

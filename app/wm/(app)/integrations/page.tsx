@@ -1,29 +1,35 @@
 'use client'
 
-import { ArrowDown, ShieldCheck, Server, Cpu, Radio, Network, Database, MonitorSmartphone, Lock } from 'lucide-react'
+import { ArrowDown, ShieldCheck, Server, Cpu, Radio, Network, Database, MonitorSmartphone, Lock, CloudOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { INTEGRATIONS } from '@/lib/wm/config'
 import { Card } from '@/components/wm/ui'
 
 const LAYERS = [
-  { icon: Radio, name: 'Field', items: ['4 × MAWS301', '9 × Muir Matheson', '+ globe / visibility / PM10 sensors', 'CCTV (road & field)', 'Fog / LiDAR (selected)'] },
-  { icon: Cpu, name: 'Edge / site processing', items: ['Modbus & serial gateways', 'TWL computation & thresholds', 'Local alarm logic (fail-safe)', 'Store-and-forward buffer'] },
-  { icon: Network, name: 'Communications', items: ['Plant fibre (validate)', 'Well-pad links (validate)', 'OT network zones', 'Interface panels'] },
-  { icon: Server, name: 'Integration', items: ['DCS Experion R530', 'Historian PHD', 'PAGA ACE 100 (relay I/O)', 'Access control EBI R600'] },
-  { icon: Database, name: 'Analytics platform', items: ['Time-series store', 'Forecast & bias correction', 'Alert engine & audit', 'AI assistant'] },
+  { icon: Radio, name: 'Field', items: ['4 × MAWS301 (read at the logger)', '9 × Muir Matheson (analogue to F&G)', '+ globe / visibility / PM10 sensors', 'TWL field beacons (Ex)', 'CCTV (road & field)'] },
+  { icon: Cpu, name: 'Edge / site processing', items: ['Serial gateways at the MAWS301 loggers', 'Well-pad values read from F&G / DCS', 'TWL computation & thresholds', 'Cause & effect: approval or automatic', 'Store-and-forward buffer, UPS-backed'] },
+  { icon: Network, name: 'Communications', items: ['Plant fibre (validate)', 'Well-pad links (validate)', 'OT network zones', 'Interface panels in safe areas'] },
+  { icon: Server, name: 'Integration', items: ['DCS Experion R530', 'Historian PHD', 'Fire & Gas (read-only)', 'PAGA ACE 100 (relay I/O)', 'Access control EBI R600', 'Industrial safety controller (option)'] },
+  { icon: Database, name: 'Analytics platform', items: ['Time-series store', 'Site-based forecasting (on-premises)', 'NCM warnings', 'Alert engine & audit', 'AI assistant (on-premises server)'] },
   { icon: MonitorSmartphone, name: 'User interface', items: ['Command center (this app)', 'Role-based views', 'Reports & handover', 'DCS faceplates'] },
 ]
 
-function health(i: number) {
-  // deterministic demo connector health
-  const lat = [42, 120, 0, 0, 18, 0, 260, 0][i] ?? 0
-  return lat ? { state: 'ok', text: `polling · ${lat} ms` } : { state: 'pending', text: 'awaiting interface confirmation' }
+/** connector status shown per interface */
+const HEALTH: Record<string, number> = {
+  'Main-plant weather stations': 42, 'Well-pad weather stations': 120, 'PAGA': 18, 'CCTV': 260,
 }
+
+const EXTERNAL = [
+  ['Weather forecast', 'Site-based forecasting: 0–6 h nowcast from live station trends, up to 72 h from models trained on PHD history. NWP and CAMS dust files extend the outlook to 7 days if ADNOC accepts a method to bring them in.', 'NWP (ECMWF, GFS) and CAMS dust on the hosted platform; 7-day outlook.'],
+  ['NCM warnings', 'Heavy-rain and high-wind bulletins received through an ADNOC-accepted method, or entered by the control room.', 'Same, plus automatic import on the hosted platform.'],
+  ['AI assistant', 'Language model on an on-premises GPU server (option). Never used in alarm or control logic.', 'Hosted model, used from the corporate network.'],
+  ['Software updates', 'Offline update packages installed by Heatguard under ADNOC change management.', 'Hosted platform updated by Heatguard; edge servers as on-premises.'],
+]
 
 export default function IntegrationsPage() {
   return (
     <div className="space-y-5">
-      <Card title="Solution architecture (D1)" subtitle="Layered design per the preliminary briefing — core safety functions run on-premises inside the OT boundary">
+      <Card title="Solution architecture (D1)" subtitle="Layered design per the preliminary briefing — all safety functions run on-premises inside the OT boundary">
         <div className="grid lg:grid-cols-[1fr_260px] gap-5">
           <div className="space-y-2">
             {LAYERS.map((l, i) => (
@@ -38,25 +44,38 @@ export default function IntegrationsPage() {
             ))}
           </div>
           <div className="rounded-2xl ring-2 ring-dashed ring-amber-300 bg-amber-50/50 p-4 text-[12px] text-gray-700 space-y-3">
-            <p className="font-bold text-gray-900 flex items-center gap-2"><Lock className="w-4 h-4 text-amber-600" /> OT boundary & data diode</p>
-            <p>External data connectivity is <b>not assumed</b>. Station data, TWL, alarms and PAGA/access logic run on the edge and platform servers inside the OT network.</p>
-            <p>If approved, a one-way data diode can publish summaries to the enterprise network and import an external forecast via a DMZ. Without it, forecasting falls back to station trends + historian models.</p>
+            <p className="font-bold text-gray-900 flex items-center gap-2"><Lock className="w-4 h-4 text-amber-600" /> OT boundary · no external route</p>
+            <p><b>On-premises is the recommended deployment.</b> Station data, TWL, forecasting, alarms, beacons and the PAGA/access logic all run on the edge servers inside the OT network, with no external connection.</p>
+            <p>Outside data (NCM warnings, forecast files) comes in only through methods ADNOC accepts. A hybrid option with a one-way export through the data diode is available if ADNOC approves it.</p>
           </div>
         </div>
+      </Card>
+
+      <Card title={<span className="flex items-center gap-2"><CloudOff className="w-4 h-4" /> Deployment & data from outside the plant</span>}
+        subtitle="How each function works with no external route (recommended) and with the optional hybrid set-up">
+        <div className="overflow-x-auto">
+          <table className="w-full text-[12px] min-w-[760px]">
+            <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2 w-40">Function</th><th>On-premises · recommended</th><th>Hybrid · only if ADNOC approves</th></tr></thead>
+            <tbody>{EXTERNAL.map(([f, a, b]) => (
+              <tr key={f} className="border-t border-slate-100 align-top"><td className="py-2.5 font-bold text-gray-900">{f}</td><td className="text-gray-700 pr-4 py-2.5">{a}</td><td className="text-gray-500 py-2.5">{b}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-[11px] text-gray-400">This reference system runs on the hosted platform and uses NWP forecasts.</p>
       </Card>
 
       <Card tone="mint" title="Integration matrix (D4)" subtitle="Systems, interfaces, protocols, dependencies">
         <div className="overflow-x-auto">
           <table className="w-full text-[12px] min-w-[900px]">
             <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2">System</th><th>Product</th><th>Interface / protocol</th><th>Dir.</th><th>Data</th><th>Req.</th><th>Status</th><th>Connector</th></tr></thead>
-            <tbody>{INTEGRATIONS.map((x, i) => {
-              const h = health(i)
+            <tbody>{INTEGRATIONS.map(x => {
+              const lat = HEALTH[x.system]
               return (
                 <tr key={x.system} className="border-t border-slate-100">
                   <td className="py-2.5 font-bold text-gray-900">{x.system}</td><td>{x.product}</td><td>{x.protocol}</td><td>{x.direction}</td>
                   <td className="text-gray-600">{x.data}</td><td className="text-gray-400">{x.req}</td>
-                  <td><span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', x.status === 'Ready' ? 'bg-emerald-50 text-emerald-700' : x.status === 'Planned' ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700')}>{x.status}</span></td>
-                  <td className="text-[11px]"><span className={cn('inline-block w-1.5 h-1.5 rounded-full mr-1.5', h.state === 'ok' ? 'bg-[#00D15A]' : 'bg-gray-300')} />{h.text}</td>
+                  <td><span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap', x.status === 'Ready' ? 'bg-emerald-50 text-emerald-700' : x.status === 'Planned' ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700')}>{x.status}</span></td>
+                  <td className="text-[11px]"><span className={cn('inline-block w-1.5 h-1.5 rounded-full mr-1.5', lat ? 'bg-[#00D15A]' : 'bg-gray-300')} />{lat ? `polling · ${lat} ms` : 'awaiting interface confirmation'}</td>
                 </tr>
               )
             })}</tbody>
@@ -64,11 +83,12 @@ export default function IntegrationsPage() {
         </div>
       </Card>
 
-      <div className="grid md:grid-cols-3 gap-5">
+      <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-5">
         {[
+          ['Station data (R1)', 'Main plant: data taken at each MAWS301 station logger through a spare serial port and a gateway, not from NM10; NM10 export stays as a fallback. Well pads: the Muir Matheson stations are wired analogue to the Fire & Gas system, so their values are read read-only from F&G or the DCS; where that is not possible, loop isolators and remote I/O are added under ADNOC MOC.'],
           ['DCS & historian (R6)', 'Publish TWL zone, visibility status and alarm summaries to Experion R530 via Modbus TCP register map (OPC UA if supported). Read historical weather from PHD for model training; write TWL history back as derived tags. All tag lists subject to signal-list confirmation.'],
-          ['PAGA (R4)', 'Pre-recorded EN/AR message banks per zone on the ACE 100, triggered by relay / dry-contact outputs from an interface panel. Logic: alert → operator approval → contact pulse → message ID. Supervision feedback contact confirms playback.'],
-          ['Access control (R5)', 'Suggested restrictions (zone entry, gate exit holds) raised to EBI R600 via BACnet/IP or Modbus only after operator approval and safety-logic review. No automatic barrier actuation in the initial phase.'],
+          ['PAGA (R4)', 'Pre-recorded EN/HI/AR message banks per zone on the ACE 100, triggered by relay / dry-contact outputs. Each cause-and-effect row runs with operator approval or, once HSE approves the C&E, automatically. A supervision contact confirms playback and every broadcast is logged.'],
+          ['Access control (R5)', 'Zone restrictions and vehicle barrier holds sent to EBI R600 via BACnet/IP or Modbus. Automatic barrier blocking is available per C&E row after HSE approval and safety-logic review; the operator can release at any time. An industrial safety controller can host this logic if required.'],
         ].map(([t, d]) => (
           <Card key={t} title={<span className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#00A847]" />{t}</span>}><p className="text-[12px] text-gray-600 leading-relaxed">{d}</p></Card>
         ))}

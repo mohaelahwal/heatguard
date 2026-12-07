@@ -1,9 +1,10 @@
 'use client'
 
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine, ReferenceArea } from 'recharts'
-import { Sparkles, Flame, Info } from 'lucide-react'
+import { Sparkles, Flame, Info, Lightbulb } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { useWm } from '@/lib/wm/context'
-import type { TwlZone } from '@/lib/wm/config'
+import { STATIONS, beaconDrive, type TwlZone } from '@/lib/wm/config'
 import { Card, ZonePill } from '@/components/wm/ui'
 import { askWm } from '@/components/wm/ai-dock'
 
@@ -97,6 +98,25 @@ export default function TwlPage() {
         </Card>
       </div>
 
+      <Card title={<span className="flex items-center gap-2"><Lightbulb className="w-4 h-4 text-amber-500" /> Field TWL beacons (R2)</span>}
+        subtitle="One Ex-rated LED beacon per station shows the TWL zone to people in the field. The colour follows the zone automatically; withdrawal flashes red. If a station's data is lost, its beacon flashes white.">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 gap-2.5">
+          {s.stations.map(x => {
+            const st = STATIONS.find(y => y.id === x.id)!
+            const color = x.stale ? '#E5E7EB' : zones[x.zone].color
+            const flashing = x.stale || x.zone === 'withdrawal'
+            return (
+              <div key={x.id} className="rounded-2xl bg-[#0C2A1F] text-white p-3 flex flex-col items-center text-center">
+                <span className={cn('w-7 h-7 rounded-full', flashing && 'animate-pulse')} style={{ background: color, boxShadow: `0 0 14px 3px ${color}99` }} />
+                <p className="mt-2 text-[12px] font-bold">{x.id}</p>
+                <p className="text-[10.5px] text-white/70">{x.stale ? 'No data · fail-safe' : `${zones[x.zone].label}${flashing ? ' · flashing' : ''}`}</p>
+                <p className="mt-1 text-[9.5px] text-white/40 leading-tight">{beaconDrive(st.area)}</p>
+              </div>
+            )
+          })}
+        </div>
+      </Card>
+
       <Card tone="mint" title="TWL calculation & alerting logic (D5)">
         <div className="grid md:grid-cols-3 gap-5 text-[12px] text-gray-600 leading-relaxed">
           <div>
@@ -109,7 +129,7 @@ export default function TwlPage() {
           </div>
           <div>
             <p className="font-bold text-gray-900 mb-1">Alerting</p>
-            <p>Zone changes raise alerts per station: <b>Buffer</b> → supervisor alert + PAGA advisory; <b>Withdrawal</b> → critical alert, PAGA (EN/AR) and suggested access restriction, all requiring operator approval. A 10-minute persistence and 5 W/m² hysteresis prevent flapping; offline stations are excluded and flagged.</p>
+            <p>Zone changes raise alerts per station and set the station&apos;s field beacon: <b>Buffer</b> → supervisor alert + PAGA advisory; <b>Withdrawal</b> → critical alert, PAGA (EN/HI/AR) and access restriction. PAGA and access actions need operator approval unless the HSE-approved cause-and-effect sets the row to automatic. Persistence and hysteresis limits, agreed with HSE during configuration, prevent flapping; offline stations are excluded and flagged.</p>
           </div>
         </div>
       </Card>

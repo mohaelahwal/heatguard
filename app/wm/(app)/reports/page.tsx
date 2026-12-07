@@ -7,20 +7,22 @@ import { Card, DecisionPill, SeverityPill, ZonePill, timeLabel } from '@/compone
 import { askWm } from '@/components/wm/ai-dock'
 
 const BOQ = [
-  ['Field', 'Black-globe / TWL sensor (per station)', 13, 'ea', 'Fit to existing masts where possible'],
-  ['Field', 'Forward-scatter visibility sensor', 7, 'ea', '1 per route + 2 at plant gates'],
-  ['Field', 'Optical PM10 / dust monitor', 2, 'ea', 'Plant + upwind well pad'],
-  ['Field', 'Pyranometer (well pads)', 3, 'ea', 'Representative well pads'],
-  ['Field', 'Road / field CCTV camera (IP, IR, dust-rated)', 8, 'ea', 'RTSP, existing poles TBC'],
-  ['Field', 'Fog / dust LiDAR detector (optional)', 1, 'ea', 'Main gate, subject to assessment'],
-  ['Edge', 'Industrial edge server (redundant pair)', 2, 'ea', 'TWL engine, alarms, buffer'],
-  ['Edge', 'Modbus/serial protocol gateway', 3, 'ea', 'NM10 / Muir Matheson / sensors'],
-  ['Edge', 'RTSP → HLS video gateway', 1, 'ea', 'CCTV to dashboard'],
-  ['Integration', 'PAGA relay interface panel (16 DO)', 1, 'ea', 'Dry contacts to ACE 100'],
-  ['Integration', 'BACnet/Modbus interface to EBI R600', 1, 'lot', 'Subject to OEM approval'],
-  ['Integration', 'DCS/PHD interface engineering', 1, 'lot', 'Signal list TBC'],
-  ['Platform', 'Analytics platform & dashboard licences', 1, 'lot', 'On-prem, role-based'],
-  ['Services', 'FAT/SAT, commissioning, training', 1, 'lot', 'Incl. shadow-mode validation'],
+  ['Edge', 'Heatguard edge server (duty / standby)', 2, 'ea', 'TWL engine, cause & effect, alarms, buffer'],
+  ['Edge', 'Serial gateway at MAWS301 station logger', 4, 'ea', 'Data taken at the station; NM10 as fallback'],
+  ['Edge', 'Loop isolators + remote I/O (well pads)', 9, 'set', 'Only where F&G / DCS values cannot be read'],
+  ['Edge', 'Digital output module (PAGA, barrier, beacons)', 1, 'min.', 'Final number from the C&E and PAGA zones'],
+  ['Edge', 'Interface cabinet (safe area)', 1, 'ea', 'Terminals, 24 V DC with battery backup, switch'],
+  ['Edge', 'UPS for edge servers and cabinet', 1, 'lot', 'Or fed from the plant UPS'],
+  ['Field', 'Black-globe temperature sensor (ISO 7726)', 13, 'ea', 'One per station'],
+  ['Field', 'Forward-scatter visibility sensor', 6, 'ea', 'One per route + one at the main plant'],
+  ['Field', 'TWL field beacon, Ex-rated LED', 13, 'ea', 'One per station; locations by survey'],
+  ['Field', 'Hazardous-area allowance', 1, 'lot', 'Ex enclosures, IS isolators, certified glands'],
+  ['Option', 'Optical PM10 monitor', 1, 'opt.', 'Exposure information for PPE decisions'],
+  ['Option', 'Industrial safety-logic controller', 1, 'opt.', 'Redundant PLC; SIL-rated if HSE requires'],
+  ['Option', 'On-premises AI server (GPU)', 1, 'opt.', 'AI assistant with no external route'],
+  ['Option', 'RTSP → HLS video gateway (CCTV)', 1, 'opt.', 'With the CCTV connectivity option'],
+  ['Software', 'Heatguard Weather Monitoring licence', 1, 'site', 'Annual subscription or perpetual licence'],
+  ['Services', 'Installation, FAT/SAT, training', 1, 'lot', 'Incl. C&E configuration and parallel run'],
 ] as const
 
 const DELIVERABLES = [
@@ -39,23 +41,25 @@ const DELIVERABLES = [
 ]
 
 const ASSUMPTIONS = [
-  'Station models, comms paths and NM10 export capability as reported; not physically verified.',
+  'Station models and comms paths as reported; not physically verified. MAWS301 data taken at the station logger; well-pad values via F&G / DCS.',
   'Plant fibre available to station and camera locations; well-pad links to be validated separately.',
-  'No external internet connectivity inside the OT network; external forecasts only via an approved diode/DMZ.',
-  'PAGA via pre-recorded message banks triggered by dry contacts; no live TTS into PAGA in phase 1.',
-  'No automatic barrier/access actuation in phase 1 — operator-approved requests only.',
+  'No external route from the OT network; outside data (NCM warnings, forecast files) only through ADNOC-accepted methods.',
+  'PAGA via pre-recorded message banks triggered by dry contacts.',
+  'Automatic PAGA and barrier actions only for rows of the HSE-approved cause-and-effect; operator approval otherwise.',
   'TWL procedure, zone limits and controls to be confirmed by the customer HSE function.',
+  'Equipment in classified areas certified to ADNOC hazardous area classification drawings.',
 ]
 const SURVEY = [
-  'Mast mounting & power for new globe/visibility sensors', 'NM10 data export / Modbus map', 'Well-pad communication paths',
-  'DCS & PHD signal lists and network zones', 'PAGA zone map and spare relay capacity', 'EBI R600 interface licence & OEM approval',
-  'CCTV pole positions & fields of view', 'Cybersecurity assessment & diode policy',
+  'Mast mounting & power for new globe / visibility sensors and beacons', 'Spare serial port on each MAWS301 logger', 'F&G / DCS read access for well-pad values (or MOC for isolators)',
+  'Hazardous area classification of each location', 'DCS & PHD signal lists and network zones', 'PAGA zone map and spare relay capacity',
+  'EBI R600 interface & OEM approval', 'Cause & effect approval and SIL assessment', 'NCM warning transfer method', 'Cybersecurity assessment & diode policy',
 ]
 const PHASES = [
-  ['1', 'Discovery & design', '4–6 wks', 'Site survey, signal lists, TWL procedure, cybersecurity design'],
-  ['2', 'Pilot', '8 wks', '4 main-plant stations + 2 routes, dashboard, shadow-mode alerts'],
-  ['3', 'Full deployment', '10–14 wks', 'All stations, sensors, CCTV, PAGA & access interfaces, DCS/PHD'],
-  ['4', 'Validation & handover', '4 wks', 'Back-test, SAT, training, go-live of alerts'],
+  ['1', 'Kick-off & data onboarding', 'Days 1–7', 'Signal lists, register maps, site model'],
+  ['2', 'Edge installation & interfaces', 'Days 5–21', 'Edge servers, stations, PHD, DCS, PAGA, EBI'],
+  ['3', 'Site configuration', 'Days 8–24', 'TWL procedure, limits, cause & effect, beacons, roles'],
+  ['4', 'Calibration & back-testing', 'Days 10–30', 'Bias correction with PHD, validation report'],
+  ['5', 'FAT, SAT, parallel run & handover', 'Days 25–45', 'Tests with ADNOC, training, go-live on Day 45'],
 ]
 
 function download(name: string, rows: (string | number)[][]) {
@@ -135,7 +139,7 @@ export default function ReportsPage() {
       </Card>
 
       <div className="grid xl:grid-cols-3 gap-5">
-        <Card title="Implementation phases (D10)">
+        <Card title="Implementation phases (D10)" subtitle="45 calendar days from receipt of the complete data and interface access">
           <div className="space-y-2">{PHASES.map(([n, t, d, x]) => (
             <div key={n} className="flex gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
               <span className="w-6 h-6 rounded-full bg-[#0C2A1F] text-[#00D15A] text-[11px] font-bold flex items-center justify-center shrink-0">{n}</span>

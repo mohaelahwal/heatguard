@@ -1,18 +1,26 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, type Thresholds, type TwlZone, type ZoneControl } from './config'
-import { computeSnapshot, type Decision, type Mode, type Snapshot } from './snapshot'
+import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, causeEffectFor, type CauseEffect, type Thresholds, type TwlZone, type ZoneControl } from './config'
+import { computeSnapshot, ncmAlert, sortAlerts, type Decision, type Mode, type NcmWarning, type Snapshot } from './snapshot'
 import { fetchBaseForecast, heatwaveBase, nowIndex, syntheticBase, type BaseHour } from './weather'
 
 /** 7-day horizon (day selector on the timeline) */
 export const HOURS = 168
+
+/** Automatic actions: off by default; per cause-and-effect row once the HSE-approved C&E reference is entered */
+export interface Automation {
+  enabled: boolean
+  approvalRef: string
+  rows: Record<string, { paga?: boolean; access?: boolean }>
+}
 
 export interface WmSettings {
   thresholds: Thresholds
   zones: Record<TwlZone, ZoneControl>
   cameraUrls: Record<string, string>
   voice: 'alloy' | 'verse' | 'sage' | 'coral'
+  automation: Automation
 }
 
 const DEFAULT_SETTINGS: WmSettings = {
@@ -20,6 +28,15 @@ const DEFAULT_SETTINGS: WmSettings = {
   zones: DEFAULT_ZONE_CONTROLS,
   cameraUrls: {},
   voice: 'alloy',
+  automation: { enabled: false, approvalRef: '', rows: {} },
+}
+
+/** How an alert's PAGA / access effects run under the current settings */
+export function actionModeFor(a: Automation, alertId: string): { ce?: CauseEffect; autoPaga: boolean; autoAccess: boolean } {
+  const ce = causeEffectFor(alertId)
+  const row = ce ? a.rows[ce.id] : undefined
+  const on = a.enabled && a.approvalRef.trim().length > 0
+  return { ce, autoPaga: !!(on && ce?.paga && row?.paga), autoAccess: !!(on && ce?.access && row?.access) }
 }
 
 interface Ctx {
@@ -41,6 +58,10 @@ interface Ctx {
   settings: WmSettings
   updateSettings: (patch: Partial<WmSettings>) => void
   resetSettings: () => void
+  /** NCM bulletins entered by the control room (active until cleared) */
+  ncmManual: NcmWarning[]
+  addNcm: (w: Omit<NcmWarning, 'id' | 'source'>) => void
+  clearNcm: (id: string) => void
 }
 
 const WmContext = createContext<Ctx | null>(null)
@@ -123,7 +144,16 @@ export function WmProvider({ children }: { children: ReactNode }) {
     (h: number) => (base ? computeSnapshot(base, h, mode, settings.thresholds, settings.zones) : null),
     [base, mode, settings.thresholds, settings.zones],
   )
-  const snapshot = useMemo(() => snapshotAt(hour), [snapshotAt, hour])
+  const [ncmManual, setNcmManual] = useState<NcmWarning[]>([])
+  const addNcm = useCallback((w: Omit<NcmWarning, 'id' | 'source'>) =>
+    setNcmManual(list => [...list, { ...w, id: `op-${Date.now().toString(36)}`, source: 'operator' }]), [])
+  const clearNcm = useCallback((id: string) => setNcmManual(list => list.filter(w => w.id !== id)), [])
+
+  const snapshot = useMemo(() => {
+    const snap = snapshotAt(hour)
+    if (!snap || ncmManual.length === 0) return snap
+    return { ...snap, ncm: [...ncmManual, ...snap.ncm], alerts: sortAlerts([...snap.alerts, ...ncmManual.map(ncmAlert)]) }
+  }, [snapshotAt, hour, ncmManual])
 
   const strip = useMemo(() => {
     if (!base) return []
@@ -148,6 +178,7 @@ export function WmProvider({ children }: { children: ReactNode }) {
     <WmContext.Provider value={{
       mode, setMode, hour, setHour, maxHour, nowHour, playing, setPlaying,
       base, liveError, snapshot, snapshotAt, strip, settings, updateSettings, resetSettings,
+      ncmManual, addNcm, clearNcm,
     }}>
       {children}
     </WmContext.Provider>

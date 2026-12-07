@@ -135,6 +135,9 @@ A separate product on the same codebase: a weather, dust, visibility and heat-st
   - `/api/wm/*` needs the signed `wm_session` cookie (`lib/wm/session.ts`). Login is in `lib/actions/wm-auth.ts`.
 - **Code:** `app/wm/`, `app/api/wm/` (chat, speak, transcribe, translate), `components/wm/` and `lib/wm/` (config, context, snapshot, storm, physics, weather, page-info).
 - **State:** `useWm()` covers mode (live/storm/heat), `hour` over a 7-day horizon (168 h), snapshot, strip and settings.
+- **Automatic actions:** off by default. Each cause-and-effect row (`CAUSE_EFFECT` in `lib/wm/config.ts`) can be set to automatic in Settings once the HSE-approved C&E reference is entered; `actionModeFor()` in `lib/wm/context.tsx` decides approval vs automatic. Operators can cancel or release any automatic action; all are in the audit trail.
+- **NCM warnings:** heavy rain and high wind. Raised from the site forecast in NCM format (`ncmFromForecast` in `lib/wm/snapshot.ts`) until the NCM feed is connected, or entered by the operator on Alerts & PAGA.
+- **Field beacons:** one TWL beacon per station on the Heat Stress page; colour follows the zone.
 - **3D:** `components/wm/plant-scene.tsx` (three + @react-three/fiber/drei). **Maps:** `components/wm/region-map.tsx` (MapLibre + OpenFreeMap, no Google).
 - **Rules:**
   - Branding: the ADNOC logo replaces the HeatGuard mark in the WM sidebar and login (`components/wm/adnoc-logo.tsx`, user decision). Keep the "HeatGuard / Weather Monitoring" text. No other client names in the UI or the AI.
