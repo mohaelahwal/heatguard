@@ -50,23 +50,23 @@ export interface Station {
   lastSeenMin: number
 }
 
-const MAWS: SensorKey[] = ['ta', 'rh', 'wind', 'pressure', 'solar']
-const MUIR: SensorKey[] = ['ta', 'rh', 'wind']
+const MAWS: SensorKey[] = ['ta', 'rh', 'wind', 'pressure']
+const MUIR: SensorKey[] = ['ta', 'rh', 'wind', 'pressure']
 
 export const STATIONS: Station[] = [
-  { id: 'MP-01', name: 'Inlet / Slug catcher',   area: 'Main plant', model: 'Vaisala MAWS301', eastKm: -0.6, northKm:  0.45, sensors: MAWS, comms: 'Logger serial port → gateway → plant fibre (NM10 as fallback)', lastSeenMin: 1 },
-  { id: 'MP-02', name: 'Gas treating trains',    area: 'Main plant', model: 'Vaisala MAWS301', eastKm:  0.5, northKm:  0.4,  sensors: MAWS, comms: 'Logger serial port → gateway → plant fibre (NM10 as fallback)', lastSeenMin: 1 },
-  { id: 'MP-03', name: 'Sulphur recovery',       area: 'Main plant', model: 'Vaisala MAWS301', eastKm:  0.55, northKm: -0.45, sensors: MAWS, comms: 'Logger serial port → gateway → plant fibre (NM10 as fallback)', lastSeenMin: 2 },
-  { id: 'MP-04', name: 'Utilities / Flare',      area: 'Main plant', model: 'Vaisala MAWS301', eastKm: -0.55, northKm: -0.5, sensors: MAWS, comms: 'Logger serial port → gateway → plant fibre (NM10 as fallback)', lastSeenMin: 1 },
-  { id: 'WP-01', name: 'Well pad 01',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -3.5, northKm:  8.0,  sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 3 },
-  { id: 'WP-02', name: 'Well pad 02',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  1.5, northKm: 10.5,  sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 2 },
-  { id: 'WP-03', name: 'Well pad 03',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  6.0, northKm:  7.0,  sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 4 },
-  { id: 'WP-04', name: 'Well pad 04',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  8.5, northKm: -3.0,  sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 2 },
-  { id: 'WP-05', name: 'Well pad 05',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  4.0, northKm: -9.0,  sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 3 },
-  { id: 'WP-06', name: 'Well pad 06',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -2.0, northKm: -11.0, sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 5 },
-  { id: 'WP-07', name: 'Well pad 07',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.0, northKm: -5.0,  sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 47 },
-  { id: 'WP-08', name: 'Well pad 08',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -11.0, northKm:  1.0, sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 2 },
-  { id: 'WP-09', name: 'Well pad 09',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.5, northKm:  6.5,  sensors: MUIR, comms: 'Analogue 4–20 mA → Fire & Gas system', lastSeenMin: 3 },
+  { id: 'MP-01', name: 'Inlet / Slug catcher',   area: 'Main plant', model: 'Vaisala MAWS301', eastKm: -0.6, northKm:  0.45, sensors: MAWS, comms: 'QML201 logger → Modbus TCP over plant fibre → DCS (read from Experion)', lastSeenMin: 1 },
+  { id: 'MP-02', name: 'Gas treating trains',    area: 'Main plant', model: 'Vaisala MAWS301', eastKm:  0.5, northKm:  0.4,  sensors: MAWS, comms: 'QML201 logger → Modbus TCP over plant fibre → DCS (read from Experion)', lastSeenMin: 1 },
+  { id: 'MP-03', name: 'Sulphur recovery',       area: 'Main plant', model: 'Vaisala MAWS301', eastKm:  0.55, northKm: -0.45, sensors: MAWS, comms: 'QML201 logger → Modbus TCP over plant fibre → DCS (read from Experion)', lastSeenMin: 2 },
+  { id: 'MP-04', name: 'Utilities / Flare',      area: 'Main plant', model: 'Vaisala MAWS301', eastKm: -0.55, northKm: -0.5, sensors: MAWS, comms: 'QML201 logger → Modbus TCP over plant fibre → DCS (read from Experion)', lastSeenMin: 1 },
+  { id: 'WP-01', name: 'Well pad 01',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -3.5, northKm:  8.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 3 },
+  { id: 'WP-02', name: 'Well pad 02',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  1.5, northKm: 10.5,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 2 },
+  { id: 'WP-03', name: 'Well pad 03',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  6.0, northKm:  7.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 4 },
+  { id: 'WP-04', name: 'Well pad 04',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  8.5, northKm: -3.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 2 },
+  { id: 'WP-05', name: 'Well pad 05',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  4.0, northKm: -9.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 3 },
+  { id: 'WP-06', name: 'Well pad 06',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -2.0, northKm: -11.0, sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 5 },
+  { id: 'WP-07', name: 'Well pad 07',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.0, northKm: -5.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 47 },
+  { id: 'WP-08', name: 'Well pad 08',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -11.0, northKm:  1.0, sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 2 },
+  { id: 'WP-09', name: 'Well pad 09',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.5, northKm:  6.5,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 3 },
 ]
 
 export const STALE_AFTER_MIN = 15
@@ -241,17 +241,17 @@ export interface Integration {
 }
 
 export const INTEGRATIONS: Integration[] = [
-  { system: 'Main-plant weather stations', product: '4 × Vaisala MAWS301, read at the station logger', protocol: 'Spare logger serial port → serial gateway (NM10 export as fallback)', direction: 'In',  data: 'Ta, RH, wind, pressure, solar', status: 'Ready', req: 'R1' },
-  { system: 'Well-pad weather stations',   product: '9 × Muir Matheson, analogue 4–20 mA to F&G', protocol: 'Read-only from F&G / DCS (Modbus TCP); or loop isolators + remote I/O', direction: 'In',  data: 'Wind, Ta (as wired to F&G)', status: 'Ready', req: 'R1' },
-  { system: 'Fire & Gas system',           product: 'Existing F&G system (well pads)', protocol: 'Read-only, via the F&G–DCS link (TBC)', direction: 'In',  data: 'Well-pad weather values', status: 'To be confirmed', req: 'R1 · R6' },
-  { system: 'Plant DCS',                   product: 'Honeywell Experion R530',      protocol: 'Modbus TCP (OPC UA if approved)', direction: 'Out', data: 'TWL zone, alerts, visibility status', status: 'To be confirmed', req: 'R6' },
-  { system: 'Historian',                   product: 'Honeywell PHD',                protocol: 'PHD read API / OPC HDA (TBC)', direction: 'In/Out', data: 'Historical weather, TWL history', status: 'To be confirmed', req: 'R3 · R6' },
-  { system: 'PAGA',                        product: 'Spectrum Lumnex ACE 100',      protocol: 'Relay / dry-contact I/O',      direction: 'Out', data: 'Pre-recorded EN/HI/AR messages by zone; approval or automatic per C&E', status: 'Ready', req: 'R4' },
-  { system: 'Access control',              product: 'Honeywell EBI R600',           protocol: 'BACnet/IP or Modbus (TBC)',    direction: 'Out', data: 'Zone restriction and barrier hold; approval or automatic per C&E', status: 'Ready', req: 'R5' },
-  { system: 'TWL field beacons',           product: '13 × Ex-rated LED beacons (new)', protocol: 'Relay outputs: remote I/O (plant), DCS/RTU or wireless I/O (well pads)', direction: 'Out', data: 'TWL zone colour per station', status: 'Planned', req: 'R2' },
+  { system: 'Main-plant weather stations', product: '4 × Vaisala (QML201 logger), PKG 2–4', protocol: 'Station → DCS over plant fibre (Modbus TCP); values read from the DCS', direction: 'In',  data: 'Ta, RH, wind, pressure', status: 'Ready', req: 'R1' },
+  { system: 'Well-pad weather stations',   product: '9 × Muir Matheson (CR1000 logger), PKG 01', protocol: 'Analogue 4–20 mA to the DCS; values read from the DCS', direction: 'In',  data: 'Ta, RH, wind, pressure', status: 'Ready', req: 'R1' },
+  { system: 'Plant DCS',                   product: 'Honeywell Experion R530',      protocol: 'Modbus TCP (read; write if approved)', direction: 'In/Out', data: 'In: all station values · Out: TWL zone, visibility status, alarm summary', status: 'To be confirmed', req: 'R1 · R6' },
+  { system: 'Data history',                product: 'On-site time-series store (no plant historian)', protocol: 'Internal to the Heatguard platform', direction: 'In/Out', data: 'All readings, forecasts, alarms and actions (5 years)', status: 'Planned', req: 'R3 · R6' },
+  { system: 'PAGA',                        product: 'Tyco ACE 100',                 protocol: 'Dry contacts or network interface (TBC)', direction: 'Out', data: 'Pre-recorded EN/HI/AR messages by zone; approval or automatic per C&E', status: 'To be confirmed', req: 'R4' },
+  { system: 'Access control',              product: 'Honeywell EBI R600',           protocol: 'BACnet/IP or Modbus over Ethernet', direction: 'Out', data: 'Red Zone boom barrier hold (Security Gates 1, 2 and Sulphur gate as option); approval or automatic per C&E', status: 'Ready', req: 'R5' },
+  { system: 'TWL field beacons',           product: '13 × Zone 1 Ex LED beacons (new)', protocol: 'DCS digital outputs or new Ex remote I/O', direction: 'Out', data: 'TWL zone colour per station', status: 'Planned', req: 'R2' },
+  { system: 'Black-globe sensors',         product: '13 × Zone 1 globe sensors (new)', protocol: 'Station logger or DCS analogue input', direction: 'In', data: 'Measured globe temperature for TWL', status: 'Planned', req: 'R1 · R2' },
+  { system: 'Visibility sensors',          product: 'Forward-scatter, Zone 1 (new)', protocol: 'Modbus / analogue to the DCS', direction: 'In',  data: 'Visibility (m), fog flag', status: 'Planned', req: 'R1 · §4' },
   { system: 'NCM weather warnings',        product: 'National Center of Meteorology', protocol: 'ADNOC-accepted transfer method, or operator entry', direction: 'In', data: 'Heavy-rain and high-wind warnings', status: 'To be confirmed', req: 'R3 · R4' },
-  { system: 'CCTV',                        product: 'Road / field cameras',         protocol: 'RTSP → HLS gateway',           direction: 'In',  data: 'Live video, visibility check', status: 'Planned', req: '§4' },
-  { system: 'Visibility / fog sensors',    product: 'Forward-scatter (new)',        protocol: 'Serial / Modbus',              direction: 'In',  data: 'Visibility (m), fog flag', status: 'Planned', req: 'R1 · §4' },
+  { system: 'CCTV',                        product: 'Honeywell DVM (≈700 cameras; road cameras used)', protocol: 'DVM SDK / ONVIF / stream export (TBC)', direction: 'In',  data: 'Live road video, visibility check', status: 'To be confirmed', req: '§4' },
 ]
 
 /* ── Cause & effect (R4 · R5) ───────────────────────────────────────
@@ -287,5 +287,5 @@ export function causeEffectFor(alertId: string): CauseEffect | undefined {
 /* ── TWL field beacons (one per station) ────────────────────────── */
 
 export function beaconDrive(area: Station['area']): string {
-  return area === 'Main plant' ? 'Remote I/O on the plant network' : 'DCS/RTU output or wireless I/O (TBC)'
+  return area === 'Main plant' ? 'DCS digital output or Ex remote I/O' : 'DCS digital output at the well pad (TBC)'
 }

@@ -14,13 +14,13 @@ const RegionMap = dynamic(() => import('@/components/wm/region-map'), { ssr: fal
 const SENSORS: SensorKey[] = ['ta', 'rh', 'wind', 'pressure', 'solar', 'globe', 'visibility', 'dust']
 
 const GAPS = [
-  { gap: 'No black-globe temperature at any station', impact: 'TWL uses an estimated globe temperature (from solar radiation & wind) — conservative but not measured.', fix: '13 × black-globe / TWL sensor (one per station) or WBGT-TWL monitors at work fronts', req: 'R1 · R2' },
-  { gap: 'No visibility / fog sensors', impact: 'Journey decisions rely on modelled visibility and CCTV checks.', fix: '6 × forward-scatter visibility sensors (one per journey route + one at the main plant)', req: 'R1 · §4' },
+  { gap: 'No black-globe temperature or solar radiation at any station', impact: 'TWL uses an estimated globe temperature (from modelled solar radiation, dust and wind) — conservative but not measured.', fix: '13 × Zone 1 black-globe sensors (one per station), wired to the station logger or a DCS input', req: 'R1 · R2' },
+  { gap: 'No visibility / fog sensors', impact: 'Journey decisions rely on modelled visibility and CCTV checks.', fix: '6 × Zone 1 forward-scatter visibility sensors (one per journey route + one at the main plant), read through the DCS', req: 'R1 · §4' },
   { gap: 'No dust / PM10 measurement', impact: 'Dust exposure and storm arrival use model data.', fix: 'Optional optical PM10 monitor for exposure and PPE decisions', req: 'R1' },
-  { gap: 'Well-pad stations wired analogue to Fire & Gas', impact: 'Muir Matheson values (4–20 mA) go to the F&G system only, not to a network interface.', fix: 'Read the values read-only from F&G or the DCS; otherwise loop isolators + remote I/O at each pad under MOC', req: 'R1 · R6' },
-  { gap: 'Main-plant data taken through NM10 software', impact: 'A PC application between the station and the edge adds a failure point.', fix: 'Read each MAWS301 at its logger through a spare serial port and gateway; keep NM10 export as fallback', req: 'R1' },
-  { gap: 'No local TWL indication in the field', impact: 'Workers rely on radio and PAGA to know the current zone.', fix: '13 × Ex-rated LED TWL beacons, one per station, driven automatically by the zone', req: 'R2' },
-  { gap: 'Well pads: no solar radiation or pressure', impact: 'Globe estimate at well pads borrows main-plant solar data.', fix: 'Black-globe sensors close most of this gap; pyranometers optional after survey', req: 'R1 · R2' },
+  { gap: 'No plant historian, no historical weather data', impact: 'Forecast models cannot be trained on past site data from day one.', fix: 'On-site time-series store from commissioning; nowcasting first, trained forecasts as data builds up', req: 'R3 · R6' },
+  { gap: 'Station data only through the DCS', impact: 'Values arrive at the DCS scan rate; tag list and Modbus register map are needed.', fix: 'Read all station values from Experion R530 over Modbus TCP (ADNOC preference); no connection at the loggers', req: 'R1 · R6' },
+  { gap: 'No local TWL indication in the field', impact: 'Workers rely on radio and PAGA to know the current zone.', fix: '13 × Zone 1 Ex LED TWL beacons, one per station, driven automatically by the zone', req: 'R2' },
+  { gap: 'No rain gauge', impact: 'Heavy rain on site is confirmed only by NCM warnings and CCTV.', fix: 'Optional tipping-bucket rain gauge at one main-plant station', req: 'R1 · R3' },
 ]
 
 export default function StationsPage() {
@@ -36,7 +36,7 @@ export default function StationsPage() {
             <RegionMap snap={s} intro={false} introKey={0} onIntroDone={() => {}} interactive focus="site" />
             <div className="absolute left-3 top-3 rounded-xl bg-[#0C2A1F]/80 text-white px-3 py-2 text-[11px]">
               <p className="font-bold">Station network · 13 stations</p>
-              <p className="text-white/60">4 × Vaisala MAWS301 (main plant) · 9 × Muir Matheson (well pads)</p>
+              <p className="text-white/60">4 × Vaisala (main plant, via DCS) · 9 × Muir Matheson (well pads, via DCS)</p>
             </div>
           </div>
         </Card>

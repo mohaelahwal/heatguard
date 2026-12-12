@@ -208,7 +208,7 @@ export default function AlertsPage() {
 
         {/* PAGA console */}
         <Card tone="mint" className="xl:col-span-7" title={<span className="flex items-center gap-2"><Megaphone className="w-4 h-4" /> PAGA announcement console (R4)</span>}
-          subtitle={autoOn ? 'Spectrum Lumnex ACE 100 · relay/dry-contact interface. Manual broadcasts need approval; C&E rows set to automatic broadcast on their own.' : 'Spectrum Lumnex ACE 100 · relay/dry-contact interface. Every broadcast requires operator approval.'}>
+          subtitle={autoOn ? 'Tyco ACE 100 · dry contacts or network interface. Manual broadcasts need approval; C&E rows set to automatic broadcast on their own.' : 'Tyco ACE 100 · dry contacts or network interface. Every broadcast requires operator approval.'}>
           {pagaAlerts.length > 0 && !selected && (
             <div className="mb-3 flex flex-wrap gap-1.5">
               <span className="text-[11px] text-gray-400 mr-1">Suggested from alerts:</span>
@@ -298,7 +298,7 @@ export default function AlertsPage() {
 
       <NcmCard onPaga={load} log={log} />
 
-      <Card title={<span className="flex items-center gap-2"><ScrollText className="w-4 h-4" /> Audit trail</span>} subtitle="Write-once log of approvals, automatic actions and overrides, exported to PHD / reporting.">
+      <Card title={<span className="flex items-center gap-2"><ScrollText className="w-4 h-4" /> Audit trail</span>} subtitle="Write-once log of approvals, automatic actions and overrides, kept in the on-site data store and reports.">
         {audit.length + autoAudit.length === 0 ? <p className="text-[12px] text-gray-400">No actions yet.</p> : (
           <table className="w-full text-[12px]">
             <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2">Time</th><th>Type</th><th>Action</th><th>By</th><th>Result</th></tr></thead>

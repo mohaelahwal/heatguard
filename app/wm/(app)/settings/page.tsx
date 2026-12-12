@@ -111,7 +111,7 @@ export default function SettingsPage() {
         </div>
         <button onClick={() => { updateSettings({ cameraUrls: Object.fromEntries(Object.entries(urls).filter(([, v]) => v)) }); setSaved(true); setTimeout(() => setSaved(false), 1500) }}
           className="mt-4 h-10 px-4 rounded-xl bg-[#0C2A1F] text-white text-[12.5px] font-bold flex items-center gap-2">{saved ? <><Check className="w-4 h-4" /> Saved</> : 'Save streams'}</button>
-        <p className="mt-2 text-[11px] text-gray-400">Plant RTSP cameras need an RTSP → HLS gateway to play in a browser.</p>
+        <p className="mt-2 text-[11px] text-gray-400">Plant cameras come through the Honeywell DVM connector (SDK or stream export).</p>
       </Card>
 
       <Card title={<span className="flex items-center gap-2"><Volume2 className="w-4 h-4" /> AI voice</span>} subtitle="Voice used for spoken AI replies and PAGA previews">

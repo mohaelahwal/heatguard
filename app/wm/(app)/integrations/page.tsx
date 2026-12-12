@@ -6,11 +6,11 @@ import { INTEGRATIONS } from '@/lib/wm/config'
 import { Card } from '@/components/wm/ui'
 
 const LAYERS = [
-  { icon: Radio, name: 'Field', items: ['4 × MAWS301 (read at the logger)', '9 × Muir Matheson (analogue to F&G)', '+ globe / visibility / PM10 sensors', 'TWL field beacons (Ex)', 'CCTV (road & field)'] },
-  { icon: Cpu, name: 'Edge / site processing', items: ['Serial gateways at the MAWS301 loggers', 'Well-pad values read from F&G / DCS', 'TWL computation & thresholds', 'Cause & effect: approval or automatic', 'Store-and-forward buffer, UPS-backed'] },
+  { icon: Radio, name: 'Field', items: ['4 × Vaisala (Modbus TCP to the DCS)', '9 × Muir Matheson (analogue to the DCS)', '+ Zone 1 globe / visibility sensors', 'TWL field beacons (Zone 1 Ex)', 'CCTV on Honeywell DVM'] },
+  { icon: Cpu, name: 'Edge / site processing', items: ['Station values read from the DCS (Modbus TCP)', 'TWL computation & thresholds', 'Cause & effect: approval or automatic', 'Store-and-forward buffer, UPS-backed', 'Servers or ADNOC virtual machines'] },
   { icon: Network, name: 'Communications', items: ['Plant fibre (validate)', 'Well-pad links (validate)', 'OT network zones', 'Interface panels in safe areas'] },
-  { icon: Server, name: 'Integration', items: ['DCS Experion R530', 'Historian PHD', 'Fire & Gas (read-only)', 'PAGA ACE 100 (relay I/O)', 'Access control EBI R600', 'Industrial safety controller (option)'] },
-  { icon: Database, name: 'Analytics platform', items: ['Time-series store', 'Site-based forecasting (on-premises)', 'NCM warnings', 'Alert engine & audit', 'AI assistant (on-premises server)'] },
+  { icon: Server, name: 'Integration', items: ['DCS Experion R530 (Modbus TCP)', 'PAGA Tyco ACE 100', 'Access control EBI R600 (BACnet / Modbus)', 'CCTV Honeywell DVM', 'Industrial safety controller (option)'] },
+  { icon: Database, name: 'Analytics platform', items: ['Time-series store (replaces a historian)', 'Site-based forecasting (on-premises)', 'NCM warnings', 'Alert engine & audit', 'AI assistant (on-premises server)'] },
   { icon: MonitorSmartphone, name: 'User interface', items: ['Command center (this app)', 'Role-based views', 'Reports & handover', 'DCS faceplates'] },
 ]
 
@@ -20,10 +20,10 @@ const HEALTH: Record<string, number> = {
 }
 
 const EXTERNAL = [
-  ['Weather forecast', 'Site-based forecasting: 0–6 h nowcast from live station trends, up to 72 h from models trained on PHD history. NWP and CAMS dust files extend the outlook to 7 days if ADNOC accepts a method to bring them in.', 'NWP (ECMWF, GFS) and CAMS dust on the hosted platform; 7-day outlook.'],
+  ['Weather forecast', 'Site-based forecasting: 0–6 h nowcast from live station trends, up to 72 h from models trained on the site data the system collects (there is no plant historian). NWP and CAMS dust files extend the outlook to 7 days if ADNOC accepts a method to bring them in.', 'NWP (ECMWF, GFS) and CAMS dust on the hosted platform; 7-day outlook.'],
   ['NCM warnings', 'Heavy-rain and high-wind bulletins received through an ADNOC-accepted method, or entered by the control room.', 'Same, plus automatic import on the hosted platform.'],
   ['AI assistant', 'Language model on an on-premises GPU server (option). Never used in alarm or control logic.', 'Hosted model, used from the corporate network.'],
-  ['Software updates', 'Offline update packages installed by Heatguard under ADNOC change management.', 'Hosted platform updated by Heatguard; edge servers as on-premises.'],
+  ['Software updates', 'Offline update packages installed on site by Heatguard under ADNOC change management (no remote access).', 'Hosted platform updated by Heatguard; edge servers as on-premises.'],
 ]
 
 export default function IntegrationsPage() {
@@ -45,7 +45,7 @@ export default function IntegrationsPage() {
           </div>
           <div className="rounded-2xl ring-2 ring-dashed ring-amber-300 bg-amber-50/50 p-4 text-[12px] text-gray-700 space-y-3">
             <p className="font-bold text-gray-900 flex items-center gap-2"><Lock className="w-4 h-4 text-amber-600" /> OT boundary · no external route</p>
-            <p><b>On-premises is the recommended deployment.</b> Station data, TWL, forecasting, alarms, beacons and the PAGA/access logic all run on the edge servers inside the OT network, with no external connection.</p>
+            <p><b>On-premises is the recommended deployment.</b> Station data, TWL, forecasting, alarms, beacons and the PAGA/access logic all run inside the OT network — on Heatguard servers in the ADNOC rack or on ADNOC virtual machines — with no external connection. No remote access: support and updates are done on site.</p>
             <p>Outside data (NCM warnings, forecast files) comes in only through methods ADNOC accepts. A hybrid option with a one-way export through the data diode is available if ADNOC approves it.</p>
           </div>
         </div>
@@ -85,10 +85,10 @@ export default function IntegrationsPage() {
 
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-5">
         {[
-          ['Station data (R1)', 'Main plant: data taken at each MAWS301 station logger through a spare serial port and a gateway, not from NM10; NM10 export stays as a fallback. Well pads: the Muir Matheson stations are wired analogue to the Fire & Gas system, so their values are read read-only from F&G or the DCS; where that is not possible, loop isolators and remote I/O are added under ADNOC MOC.'],
-          ['DCS & historian (R6)', 'Publish TWL zone, visibility status and alarm summaries to Experion R530 via Modbus TCP register map (OPC UA if supported). Read historical weather from PHD for model training; write TWL history back as derived tags. All tag lists subject to signal-list confirmation.'],
-          ['PAGA (R4)', 'Pre-recorded EN/HI/AR message banks per zone on the ACE 100, triggered by relay / dry-contact outputs. Each cause-and-effect row runs with operator approval or, once HSE approves the C&E, automatically. A supervision contact confirms playback and every broadcast is logged.'],
-          ['Access control (R5)', 'Zone restrictions and vehicle barrier holds sent to EBI R600 via BACnet/IP or Modbus. Automatic barrier blocking is available per C&E row after HSE approval and safety-logic review; the operator can release at any time. An industrial safety controller can host this logic if required.'],
+          ['Station data (R1)', 'All station data is read from the control system, as ADNOC prefers. Main plant: the Vaisala stations (QML201) send Modbus TCP over the plant fibre to the DCS. Well pads: the Muir Matheson stations (CR1000) are wired analogue to the DCS. Heatguard reads both from Experion R530 over Modbus TCP; nothing is connected at the station loggers.'],
+          ['DCS & data history (R6)', 'Read weather points and, if ADNOC approves, write TWL zone, visibility status and alarm summaries to Experion R530 over a Modbus TCP register map. There is no plant historian, so Heatguard keeps its own on-site history of readings, forecasts, alarms and actions. Tag lists subject to signal-list confirmation.'],
+          ['PAGA (R4)', 'Pre-recorded EN/HI/AR message banks per zone on the Tyco ACE 100, triggered by dry contacts or its network interface (to be confirmed). Each cause-and-effect row runs with operator approval or, once HSE approves the C&E, automatically. A supervision contact confirms playback and every broadcast is logged.'],
+          ['Access control (R5)', 'Red Zone boom barrier hold and zone restrictions sent to EBI R600 via BACnet/IP or Modbus (Security Gates 1, 2 and the Sulphur gate as an option). Automatic barrier blocking is available per C&E row after HSE approval and safety-logic review; the operator can release at any time. An industrial safety controller can host this logic if required.'],
         ].map(([t, d]) => (
           <Card key={t} title={<span className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#00A847]" />{t}</span>}><p className="text-[12px] text-gray-600 leading-relaxed">{d}</p></Card>
         ))}

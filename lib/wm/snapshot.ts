@@ -343,7 +343,7 @@ function buildAlerts(p: {
           ar: `انتباه لجميع السائقين. مدى الرؤية على طريق ${r.id} أقل من ${t.visStop} أمتار. تم إيقاف جميع تحركات المركبات. على المركبات في الطريق التوقف في أقرب ملجأ آمن والإبلاغ عبر اللاسلكي.`,
           hi: `सभी ड्राइवर ध्यान दें। ${r.id} मार्ग पर दृश्यता ${t.visStop} मीटर से कम है। सभी वाहनों की आवाजाही रोक दी गई है। रास्ते में मौजूद वाहन निकटतम सुरक्षित स्थान पर रुकें और रेडियो से सूचना दें।`,
         },
-        access: { action: 'Hold vehicle exit barrier', target: r.id === 'MAR' ? 'Main gate exit lane' : `Gate to ${r.to}` },
+        access: { action: 'Hold vehicle exit barrier', target: r.id === 'MAR' ? 'Red Zone boom barrier' : `Gate to ${r.to}` },
       })
     } else if (r.decision === 'caution') {
       out.push({

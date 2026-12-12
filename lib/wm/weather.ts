@@ -73,7 +73,7 @@ export function nowIndex(base: BaseHour[] | null): number {
   return i >= 0 ? i : 0
 }
 
-/** Last `days` days (model analysis) — stands in for the PHD historian in the demo. */
+/** Last `days` days (model analysis) — stands in for site history until the on-site store fills. */
 export function fetchHistory(days = 7): Promise<BaseHour[]> {
   return cached(`wm:hist:${days}`, async () => {
     const loc = `latitude=${SITE.lat}&longitude=${SITE.lng}&timezone=${TZ}&past_days=${days}&forecast_days=1`

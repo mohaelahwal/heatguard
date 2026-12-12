@@ -40,9 +40,9 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     title: 'Weather Stations',
     intro: 'The station network, what each station measures, and where the gaps are.',
     doc: [
-      { title: '13-station network', desc: '4 × Vaisala MAWS301 (main plant) and 9 × Muir Matheson (well pads).', ref: 'R1' },
+      { title: '13-station network', desc: '4 × Vaisala (main plant) and 9 × Muir Matheson (well pads), all read through the DCS.', ref: 'R1' },
       { title: 'Sensor coverage & data gaps', desc: 'Which parameters are measured where, and the instruments needed to close gaps.', ref: 'R1 · D3' },
-      { title: 'Data taken at the station', desc: 'MAWS301 read at the station logger (NM10 as fallback); well-pad values read from the Fire & Gas system.', ref: 'R1 · D3' },
+      { title: 'Data from the control system', desc: 'All station values read from the Experion R530 DCS over Modbus TCP, as ADNOC prefers.', ref: 'R1 · D3' },
     ],
     extra: [
       { title: 'Station map with road network', desc: 'Stations coloured by condition, routes coloured by journey decision.' },
@@ -60,7 +60,7 @@ export const PAGE_INFO: Record<string, PageInfo> = {
       { title: 'Field TWL beacons', desc: 'An Ex-rated beacon at each station shows the zone colour to people in the field.', ref: 'R2' },
     ],
     extra: [
-      { title: 'Globe estimation', desc: 'Where no black-globe sensor exists, globe temperature is estimated from solar and wind (marked “est.”).' },
+      { title: 'Globe estimation', desc: 'Where no black-globe sensor exists, globe temperature is estimated from modelled solar radiation, dust and wind (marked “est.”).' },
       { title: 'Heatwave view', desc: 'Summer conditions to review zones and controls ahead of the season.' },
       { title: 'AI heat briefing', desc: 'One click for the controls supervisors must apply now.' },
     ],
@@ -99,9 +99,9 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     intro: 'How the solution connects to field instruments and plant systems inside the OT boundary.',
     doc: [
       { title: 'Solution architecture', desc: 'Field → edge → comms → integration → analytics → UI.', ref: 'D1' },
-      { title: 'Integration matrix', desc: 'DCS Experion R530, PHD historian, PAGA, EBI access control, stations, CCTV.', ref: 'D4 · R6' },
+      { title: 'Integration matrix', desc: 'DCS Experion R530, Tyco ACE 100 PAGA, EBI R600 access control, Honeywell DVM CCTV, stations.', ref: 'D4 · R6' },
       { title: 'OT security approach', desc: 'On-premises by default with no external route; outside data only through ADNOC-accepted methods.', ref: 'D7' },
-      { title: 'Station data at source', desc: 'MAWS301 read at the logger; well-pad values from the Fire & Gas system or DCS.', ref: 'R1' },
+      { title: 'Station data from the DCS', desc: 'Vaisala (Modbus TCP) and Muir Matheson (analogue) values are both read from Experion R530.', ref: 'R1' },
     ],
     extra: [
       { title: 'Connector health', desc: 'Polling status and latency per interface.' },
@@ -127,7 +127,7 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     doc: [
       { title: 'Cause & effect matrix', desc: 'Approval or automatic mode per row for PAGA and barrier actions, enabled with the HSE-approved C&E reference.', ref: 'R4 · R5' },
       { title: 'Configurable thresholds', desc: 'Journey visibility limits, crane gust limits and dust levels.', ref: '§4 · R3' },
-      { title: 'CCTV stream sources', desc: 'HLS / MP4 / YouTube / Vimeo per camera (RTSP via gateway).', ref: '§4' },
+      { title: 'CCTV stream sources', desc: 'HLS / MP4 / YouTube / Vimeo per camera; plant cameras through Honeywell DVM.', ref: '§4' },
     ],
     extra: [
       { title: 'Instant re-evaluation', desc: 'Changing a limit updates journeys, alerts, PAGA and the AI immediately.' },

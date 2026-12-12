@@ -7,22 +7,24 @@ import { Card, DecisionPill, SeverityPill, ZonePill, timeLabel } from '@/compone
 import { askWm } from '@/components/wm/ai-dock'
 
 const BOQ = [
-  ['Edge', 'Heatguard edge server (duty / standby)', 2, 'ea', 'TWL engine, cause & effect, alarms, buffer'],
-  ['Edge', 'Serial gateway at MAWS301 station logger', 4, 'ea', 'Data taken at the station; NM10 as fallback'],
-  ['Edge', 'Loop isolators + remote I/O (well pads)', 9, 'set', 'Only where F&G / DCS values cannot be read'],
+  ['Edge', 'Heatguard server (duty / standby)', 2, 'ea', 'TWL engine, cause & effect, alarms, data store; or software only on ADNOC VMs (TBC)'],
+  ['Edge', 'DCS interface (Experion R530, Modbus TCP)', 1, 'lot', 'Read all station values; write TWL / visibility status if approved'],
   ['Edge', 'Digital output module (PAGA, barrier, beacons)', 1, 'min.', 'Final number from the C&E and PAGA zones'],
   ['Edge', 'Interface cabinet (safe area)', 1, 'ea', 'Terminals, 24 V DC with battery backup, switch'],
-  ['Edge', 'UPS for edge servers and cabinet', 1, 'lot', 'Or fed from the plant UPS'],
-  ['Field', 'Black-globe temperature sensor (ISO 7726)', 13, 'ea', 'One per station'],
-  ['Field', 'Forward-scatter visibility sensor', 6, 'ea', 'One per route + one at the main plant'],
-  ['Field', 'TWL field beacon, Ex-rated LED', 13, 'ea', 'One per station; locations by survey'],
-  ['Field', 'Hazardous-area allowance', 1, 'lot', 'Ex enclosures, IS isolators, certified glands'],
+  ['Edge', 'UPS for servers and cabinet', 1, 'lot', 'Or fed from the plant UPS in the rack room'],
+  ['Field', 'Black-globe temperature sensor (ISO 7726), Zone 1', 13, 'ea', 'One per station'],
+  ['Field', 'Forward-scatter visibility sensor, Zone 1', 6, 'ea', 'One per route + one at the main plant'],
+  ['Field', 'TWL field beacon, Zone 1 Ex LED', 13, 'ea', 'One per station; locations by survey'],
+  ['Field', 'Zone 1 installation allowance', 1, 'lot', 'Ex d / Ex e enclosures, IS isolators, certified glands (IECEx / ATEX)'],
   ['Option', 'Optical PM10 monitor', 1, 'opt.', 'Exposure information for PPE decisions'],
+  ['Option', 'Rain gauge, Zone 1', 1, 'opt.', 'Confirms heavy rain on site with NCM warnings'],
+  ['Option', 'Barrier extension (Security Gates 1, 2, Sulphur gate)', 3, 'opt.', 'Red Zone boom barrier is in the base scope'],
   ['Option', 'Industrial safety-logic controller', 1, 'opt.', 'Redundant PLC; SIL-rated if HSE requires'],
   ['Option', 'On-premises AI server (GPU)', 1, 'opt.', 'AI assistant with no external route'],
-  ['Option', 'RTSP → HLS video gateway (CCTV)', 1, 'opt.', 'With the CCTV connectivity option'],
+  ['Option', 'Honeywell DVM video connector (CCTV)', 1, 'opt.', 'Selected road cameras via DVM SDK / stream export'],
   ['Software', 'Heatguard Weather Monitoring licence', 1, 'site', 'Annual subscription or perpetual licence'],
   ['Services', 'Installation, FAT/SAT, training', 1, 'lot', 'Incl. C&E configuration and parallel run'],
+  ['Services', 'On-site support', 1, 'year', 'No remote access: support and updates on site'],
 ] as const
 
 const DELIVERABLES = [
@@ -32,7 +34,7 @@ const DELIVERABLES = [
   ['D4', 'Integration matrix', 'Integrations → matrix'],
   ['D5', 'TWL calculation & alerting logic', 'Heat Stress (TWL)'],
   ['D6', 'AI / predictive functionality', 'Predictive & AI → model card'],
-  ['D7', 'PAGA, access, DCS, historian approach', 'Alerts · PAGA · Access, Integrations'],
+  ['D7', 'PAGA, access, DCS, data history approach', 'Alerts · PAGA · Access, Integrations'],
   ['D8', 'Fog, vehicle safety, emergency signage', 'Journeys & CCTV'],
   ['D9', 'Preliminary BOQ', 'Reports (below)'],
   ['D10', 'Methodology, milestones, timeline', 'Reports (below)'],
@@ -41,24 +43,26 @@ const DELIVERABLES = [
 ]
 
 const ASSUMPTIONS = [
-  'Station models and comms paths as reported; not physically verified. MAWS301 data taken at the station logger; well-pad values via F&G / DCS.',
+  'Station models and comms paths as reported by ADNOC (10 Dec 2026); not physically verified. All station values read from the Experion R530 DCS over Modbus TCP.',
+  'No plant historian or historical weather data; Heatguard keeps the site data history from commissioning.',
   'Plant fibre available to station and camera locations; well-pad links to be validated separately.',
   'No external route from the OT network; outside data (NCM warnings, forecast files) only through ADNOC-accepted methods.',
-  'PAGA via pre-recorded message banks triggered by dry contacts.',
+  'PAGA (Tyco ACE 100) via pre-recorded message banks, triggered by dry contacts or its network interface (TBC).',
+  'No remote access: support and software updates are done on site.',
   'Automatic PAGA and barrier actions only for rows of the HSE-approved cause-and-effect; operator approval otherwise.',
   'TWL procedure, zone limits and controls to be confirmed by the customer HSE function.',
-  'Equipment in classified areas certified to ADNOC hazardous area classification drawings.',
+  'Field locations are Zone 1; new field equipment certified (IECEx / ATEX) for the confirmed gas group and temperature class.',
 ]
 const SURVEY = [
-  'Mast mounting & power for new globe / visibility sensors and beacons', 'Spare serial port on each MAWS301 logger', 'F&G / DCS read access for well-pad values (or MOC for isolators)',
-  'Hazardous area classification of each location', 'DCS & PHD signal lists and network zones', 'PAGA zone map and spare relay capacity',
-  'EBI R600 interface & OEM approval', 'Cause & effect approval and SIL assessment', 'NCM warning transfer method', 'Cybersecurity assessment & diode policy',
+  'Mast mounting & power for new globe / visibility sensors and beacons', 'Experion R530 weather tag list and Modbus register map', 'DCS write access for TWL / visibility status',
+  'Gas group and T-class at Zone 1 locations', 'Network zones; servers or ADNOC virtual machines', 'Tyco ACE 100 interface and PAGA zone map',
+  'EBI R600 interface & OEM approval', 'Cause & effect approval and SIL assessment', 'NCM warning transfer method', 'Cybersecurity assessment & diode policy', 'Honeywell DVM camera IDs and SDK access',
 ]
 const PHASES = [
   ['1', 'Kick-off & data onboarding', 'Days 1–7', 'Signal lists, register maps, site model'],
-  ['2', 'Edge installation & interfaces', 'Days 5–21', 'Edge servers, stations, PHD, DCS, PAGA, EBI'],
+  ['2', 'Edge installation & interfaces', 'Days 5–21', 'Servers / VMs, DCS, PAGA, EBI, DVM'],
   ['3', 'Site configuration', 'Days 8–24', 'TWL procedure, limits, cause & effect, beacons, roles'],
-  ['4', 'Calibration & back-testing', 'Days 10–30', 'Bias correction with PHD, validation report'],
+  ['4', 'Calibration & back-testing', 'Days 10–30', 'Nowcast tuning on live data, validation report'],
   ['5', 'FAT, SAT, parallel run & handover', 'Days 25–45', 'Tests with ADNOC, training, go-live on Day 45'],
 ]
 

@@ -121,7 +121,7 @@ export default function TwlPage() {
         <div className="grid md:grid-cols-3 gap-5 text-[12px] text-gray-600 leading-relaxed">
           <div>
             <p className="font-bold text-gray-900 mb-1">Inputs</p>
-            <p>Dry bulb, humidity and wind from each station; wet bulb derived; black-globe temperature measured where installed, otherwise <b>estimated</b> from solar radiation and wind; barometric pressure from MAWS301.</p>
+            <p>Dry bulb, humidity and wind from each station; wet bulb derived; black-globe temperature measured where installed, otherwise <b>estimated</b> from modelled solar radiation (reduced by dust) and wind, as no station measures solar radiation today; barometric pressure from both station types.</p>
           </div>
           <div>
             <p className="font-bold text-gray-900 mb-1">Model</p>
