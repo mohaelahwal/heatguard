@@ -28,10 +28,11 @@ function Glass({ className, children }: { className?: string; children: React.Re
 
 function Kpi({ icon: Icon, label, value, sub, tone }: { icon: React.ElementType; label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: string }) {
   return (
-    <Glass className="px-3.5 py-3 w-[200px]">
+    // compact on short screens (13" laptops) so the column never runs under the timeline
+    <Glass className="px-3.5 py-3 w-[200px] [@media(max-height:880px)]:py-2 [@media(max-height:880px)]:px-3">
       <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-white/60 font-semibold"><Icon className="w-3.5 h-3.5" />{label}</div>
-      <p className="text-[22px] font-bold leading-tight mt-1" style={tone ? { color: tone } : undefined}>{value}</p>
-      {sub && <div className="text-[10.5px] text-white/60 mt-0.5">{sub}</div>}
+      <p className="text-[22px] font-bold leading-tight mt-1 [@media(max-height:880px)]:text-[18px] [@media(max-height:880px)]:mt-0.5" style={tone ? { color: tone } : undefined}>{value}</p>
+      {sub && <div className="text-[10.5px] text-white/60 mt-0.5 [@media(max-height:880px)]:mt-0 [@media(max-height:880px)]:text-[10px]">{sub}</div>}
     </Glass>
   )
 }
@@ -150,7 +151,7 @@ export default function CommandCenter() {
             </div>
 
             {/* KPI column */}
-            <div className="absolute z-30 left-4 top-28 hidden md:flex flex-col gap-2.5 pointer-events-none">
+            <div className="absolute z-30 left-4 top-28 hidden md:flex flex-col gap-2.5 pointer-events-none [@media(max-height:880px)]:gap-1.5 [@media(max-height:880px)]:top-[104px]">
               <Kpi icon={Eye} label="Min visibility" value={formatVis(s.plant.minVisM)} tone={DECISION_STYLE[visDecision].hex}
                 sub={<>Journeys: {routeStops ? <b className="text-red-300">{routeStops} STOP</b> : <b className="text-emerald-300">no stops</b>}</>} />
               <Kpi icon={CloudFog} label="Airborne dust" value={<>{s.plant.maxDust.toLocaleString()}<span className="text-[11px] text-white/50 ml-1">µg/m³</span></>}
