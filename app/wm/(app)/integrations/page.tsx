@@ -7,7 +7,7 @@ import { Card } from '@/components/wm/ui'
 
 const LAYERS = [
   { icon: Radio, name: 'Field', items: ['4 × Vaisala (Modbus TCP to the DCS)', '9 × Muir Matheson (analogue to the DCS)', '+ Zone 1 globe / visibility sensors', 'TWL field beacons (Zone 1 Ex)', 'CCTV on Honeywell DVM'] },
-  { icon: Cpu, name: 'Edge / site processing', items: ['Station values read from the DCS (Modbus TCP)', 'TWL computation & thresholds', 'Cause & effect: approval or automatic', 'Store-and-forward buffer, UPS-backed', 'Servers or ADNOC virtual machines'] },
+  { icon: Cpu, name: 'Edge / site processing', items: ['Station values read from the DCS (Modbus TCP)', 'TWL computation & thresholds', 'Cause & effect: approval or automatic', 'Store-and-forward buffer, UPS-backed', 'ADNOC virtual machines (servers optional)'] },
   { icon: Network, name: 'Communications', items: ['Plant fibre (validate)', 'Well-pad links (validate)', 'OT network zones', 'Interface panels in safe areas'] },
   { icon: Server, name: 'Integration', items: ['DCS Experion R530 (Modbus TCP)', 'PAGA Tyco ACE 100', 'Access control EBI R600 (BACnet / Modbus)', 'CCTV Honeywell DVM', 'Industrial safety controller (option)'] },
   { icon: Database, name: 'Analytics platform', items: ['Time-series store (replaces a historian)', 'Site-based forecasting (on-premises)', 'NCM warnings', 'Alert engine & audit', 'AI assistant (on-premises server)'] },
@@ -45,7 +45,7 @@ export default function IntegrationsPage() {
           </div>
           <div className="rounded-2xl ring-2 ring-dashed ring-amber-300 bg-amber-50/50 p-4 text-[12px] text-gray-700 space-y-3">
             <p className="font-bold text-gray-900 flex items-center gap-2"><Lock className="w-4 h-4 text-amber-600" /> OT boundary · no external route</p>
-            <p><b>On-premises is the recommended deployment.</b> Station data, TWL, forecasting, alarms, beacons and the PAGA/access logic all run inside the OT network — on Heatguard servers in the ADNOC rack or on ADNOC virtual machines — with no external connection. No remote access: support and updates are done on site.</p>
+            <p><b>On-premises is the recommended deployment.</b> Station data, TWL, forecasting, alarms, beacons and the PAGA/access logic all run inside the OT network — on ADNOC virtual machines (Heatguard servers only if ADNOC requires them) — with no external connection. No remote access: support and updates are done on site.</p>
             <p>Outside data (NCM warnings, forecast files) comes in only through methods ADNOC accepts. A hybrid option with a one-way export through the data diode is available if ADNOC approves it.</p>
           </div>
         </div>

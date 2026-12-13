@@ -83,7 +83,7 @@ export const PAGE_INFO: Record<string, PageInfo> = {
     title: 'Alerts & PAGA',
     intro: 'Active alerts, NCM warnings, PAGA announcements and access actions, by operator approval or the approved cause & effect.',
     doc: [
-      { title: 'PAGA announcements', desc: 'EN/HI/AR messages by zone via the PAGA relay interface; operator approval, or automatic per the HSE-approved cause & effect.', ref: 'R4' },
+      { title: 'PAGA announcements', desc: 'EN/HI/AR messages by zone via the PAGA interface (dry contacts or network, TBC); operator approval, or automatic per the HSE-approved cause & effect.', ref: 'R4' },
       { title: 'Access-control actions', desc: 'Barrier and zone-restriction actions; automatic blocking per approved C&E row, with operator release at any time.', ref: 'R5' },
       { title: 'NCM weather warnings', desc: 'Heavy-rain and high-wind warnings from the National Center of Meteorology, with PAGA messages.', ref: 'R3 · R4' },
       { title: 'Alert management', desc: 'Critical / warning alerts with acknowledgement.', ref: 'R3 · R6' },

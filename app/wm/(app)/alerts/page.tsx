@@ -119,7 +119,7 @@ export default function AlertsPage() {
     const by = `Automatic · ${m.ce?.id}`
     const rows: Audit[] = []
     if (m.autoPaga && a.paga) rows.push({ id: `auto-p-${a.id}`, at: s.time, kind: 'PAGA', text: `[${a.paga.zone}] ${a.paga.en.slice(0, 90)}…`, by, auto: true,
-      result: cancelled.has(a.id) ? 'Broadcast cancelled by operator' : 'Broadcast EN → HI → AR (relay output)' })
+      result: cancelled.has(a.id) ? 'Broadcast cancelled by operator' : 'Broadcast EN → HI → AR (PAGA trigger)' })
     if (m.autoAccess && a.access) rows.push({ id: `auto-a-${a.id}`, at: s.time, kind: 'Access', text: `${a.access.action} — ${a.access.target}`, by, auto: true,
       result: released.has(a.id) ? 'Released by operator' : 'Executed' })
     return rows
@@ -248,7 +248,7 @@ export default function AlertsPage() {
               {translating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Languages className="w-4 h-4 text-[#00A847]" />} Translate EN → HI + AR
             </button>
             <button disabled={!en.trim() || !hi.trim() || !ar.trim() || !operator.trim()}
-              onClick={() => { log('PAGA', `[${zone}] ${en.slice(0, 90)}…`, 'Broadcast EN → HI → AR (relay output)'); setSelected(null); setEn(''); setHi(''); setAr('') }}
+              onClick={() => { log('PAGA', `[${zone}] ${en.slice(0, 90)}…`, 'Broadcast EN → HI → AR (PAGA trigger)'); setSelected(null); setEn(''); setHi(''); setAr('') }}
               className="h-10 px-4 rounded-xl bg-[#0C2A1F] text-white text-[12.5px] font-bold disabled:opacity-40 flex items-center gap-2"><Megaphone className="w-4 h-4" /> Approve & broadcast</button>
           </div>
           <p className="mt-2 text-[10.5px] text-gray-400">Sequence: chime → English → Hindi → Arabic, repeated twice. Live integration subject to interface, logic and cybersecurity approval.</p>
