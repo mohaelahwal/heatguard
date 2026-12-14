@@ -4,7 +4,7 @@
    Pure & deterministic: same inputs ⇒ same output (client and server).
 ────────────────────────────────────────────────────────────────── */
 import {
-  STATIONS, CAMERAS, ROUTES, MUSTER_POINTS, STALE_AFTER_MIN,
+  STATIONS, CAMERAS, ROUTES, MUSTER_POINTS, STALE_AFTER_MIN, FEATURES,
   DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS,
   type Thresholds, type TwlZone, type ZoneControl, type SensorKey,
 } from './config'
@@ -283,7 +283,7 @@ export function computeSnapshot(
   })
 
   const storm = mode === 'storm' ? stormPhase(h) : null
-  const ncm = ncmFromForecast(baseHours, h, mode)
+  const ncm = FEATURES.ncm ? ncmFromForecast(baseHours, h, mode) : []
   const alerts = buildAlerts({ stations, routes, plant, storm, thresholds, ncm })
 
   return { hour: h, time: base.time, mode, stations, plant, routes, cameras, alerts, muster, storm, ncm }
@@ -297,6 +297,9 @@ function buildAlerts(p: {
 }): Alert[] {
   const out: Alert[] = []
   const t = p.thresholds
+  // the Red Zone boom barrier covers the whole main plant: one request, from the worst main-plant station
+  const redZoneBy = p.stations.filter(s => !s.stale && s.zone === 'withdrawal' && s.area === 'Main plant')
+    .sort((x, y) => x.twl - y.twl)[0]?.id
 
   for (const s of p.stations) {
     if (s.stale) {
@@ -314,7 +317,8 @@ function buildAlerts(p: {
           ar: `انتباه لجميع العاملين في ${s.id}. وصل حد العمل الحراري إلى مستوى الانسحاب. أوقفوا الأعمال الخارجية الروتينية وتوجهوا إلى مكان مكيّف. اشربوا الماء الآن.`,
           hi: `${s.id} पर सभी कर्मियों का ध्यान दें। थर्मल वर्क लिमिट निकासी स्तर पर पहुँच गई है। नियमित बाहरी काम बंद करें और ठंडे आश्रय में जाएँ। अभी पानी पिएँ।`,
         },
-        access: { action: 'Restrict entry to heat-stress permit holders', target: `${s.id} work area` },
+        access: s.area !== 'Main plant' ? { action: 'Restrict entry to heat-stress permit holders', target: `${s.id} work area` }
+          : s.id === redZoneBy ? { action: 'Restrict entry to heat-stress permit holders', target: 'Red Zone boom barrier' } : undefined,
       })
     } else if (s.zone === 'buffer') {
       out.push({
@@ -331,7 +335,7 @@ function buildAlerts(p: {
     }
   }
 
-  for (const r of p.routes) {
+  for (const r of FEATURES.journeys ? p.routes : []) {
     if (r.decision === 'stop') {
       out.push({
         id: `vis-s-${r.id}`, severity: 'critical', category: 'Visibility',
@@ -376,7 +380,7 @@ function buildAlerts(p: {
     out.push({ id: 'wind-crane-c', severity: 'warning', category: 'Wind', title: `Gusts ${p.plant.gustKmh} km/h — monitor lifts`, detail: `Approaching crane limit ${t.craneGustStop} km/h.` })
   }
 
-  if (p.plant.maxDust >= t.dustStop) {
+  if (FEATURES.dustStorm && p.plant.maxDust >= t.dustStop) {
     out.push({
       id: 'dust-high', severity: 'warning', category: 'Dust',
       title: `Airborne dust ${p.plant.maxDust.toLocaleString()} µg/m³`,
@@ -390,7 +394,7 @@ function buildAlerts(p: {
     })
   }
 
-  if (p.storm && p.storm.phase === 'approaching' && p.storm.etaHours != null) {
+  if (FEATURES.dustStorm && p.storm && p.storm.phase === 'approaching' && p.storm.etaHours != null) {
     const n = Math.max(1, Math.round(p.storm.etaHours))
     out.push({
       id: 'storm-eta', severity: n <= 2 ? 'critical' : 'warning', category: 'Storm',

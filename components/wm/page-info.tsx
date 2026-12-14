@@ -55,13 +55,13 @@ export function PageInfoButton() {
             <div className="grid md:grid-cols-2 gap-0">
               <div className="p-5 bg-gradient-to-br from-[#E9FBF1] to-[#F6FEF9]">
                 <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-[#0C2A1F] mb-3">
-                  <FileCheck2 className="w-4 h-4 text-[#00A847]" /> Features from the document
+                  <FileCheck2 className="w-4 h-4 text-[#00A847]" /> From ADNOC&apos;s answers
                 </p>
                 <FeatureList items={info.doc} tone="doc" />
               </div>
               <div className="p-5 bg-[#0C2A1F] md:rounded-br-3xl rounded-b-3xl md:rounded-bl-none">
                 <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-[#00D15A] mb-3">
-                  <Sparkles className="w-4 h-4" /> Added on top by HeatGuard
+                  <Sparkles className="w-4 h-4" /> Added by Heatguard
                 </p>
                 <FeatureList items={info.extra} tone="extra" />
               </div>

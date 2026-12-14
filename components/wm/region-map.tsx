@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import maplibregl, { type GeoJSONSource, type Map as MLMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { ABU_DHABI_CITY, ROUTES, ROAD_NETWORK, SITE, kmFromSite, offset, smoothPath, DEFAULT_ZONE_CONTROLS } from '@/lib/wm/config'
+import { ABU_DHABI_CITY, FEATURES, ROUTES, ROAD_NETWORK, SITE, kmFromSite, offset, smoothPath, DEFAULT_ZONE_CONTROLS } from '@/lib/wm/config'
 import { stormAt, behindFront, STORM } from '@/lib/wm/storm'
 import type { Snapshot } from '@/lib/wm/snapshot'
 import { cached, fetchWeatherGrid, type WeatherGrid } from '@/lib/weather/open-meteo'
@@ -79,7 +79,7 @@ function stationsFC(snap: Snapshot): FC {
       const p = offset(s.eastKm, s.northKm)
       return {
         type: 'Feature',
-        properties: { id: s.id, color: s.stale ? '#94A3B8' : snap.mode === 'heat' ? DEFAULT_ZONE_CONTROLS[s.zone].color : s.visM < 200 ? (s.visM < 10 ? '#EF4444' : '#F59E0B') : '#00D15A' },
+        properties: { id: s.id, color: s.stale ? '#94A3B8' : snap.mode === 'heat' || !FEATURES.dustStorm ? DEFAULT_ZONE_CONTROLS[s.zone].color : s.visM < 200 ? (s.visM < 10 ? '#EF4444' : '#F59E0B') : '#00D15A' },
         geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
       }
     }),
@@ -194,7 +194,7 @@ export default function RegionMap({ snap, intro, introKey, onIntroDone, interact
     const m = map.current
     if (!m || !ready.current) return
     const s = snapRef.current
-    ;(m.getSource('dust') as GeoJSONSource).setData(s.mode === 'storm' ? stormGrid(s.hour) : s.mode === 'live' ? liveGrid(grid, s.hour) : { type: 'FeatureCollection', features: [] })
+    ;(m.getSource('dust') as GeoJSONSource).setData(s.mode === 'storm' ? stormGrid(s.hour) : s.mode === 'live' && FEATURES.dustStorm ? liveGrid(grid, s.hour) : { type: 'FeatureCollection', features: [] })
     ;(m.getSource('front') as GeoJSONSource).setData(s.mode === 'storm' ? frontLine(s.hour) : { type: 'FeatureCollection', features: [] })
     ;(m.getSource('wind') as GeoJSONSource).setData(windArrows(s))
     ;(m.getSource('routes') as GeoJSONSource).setData(routesFC(s))

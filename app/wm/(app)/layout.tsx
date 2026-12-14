@@ -4,10 +4,11 @@ import { WmProvider } from '@/lib/wm/context'
 import { verifySession, WM_COOKIE } from '@/lib/wm/session'
 import { WmShell } from '@/components/wm/shell'
 import { AiDock } from '@/components/wm/ai-dock'
+import { FEATURES } from '@/lib/wm/config'
 
 export const metadata: Metadata = {
   title: { default: 'Command Center', template: '%s | Heatguard Weather Monitoring' },
-  description: 'Weather, visibility, TWL and journey safety for desert plant operations.',
+  description: 'Weather stations, TWL heat stress, PAGA and access-control integration for desert plant operations.',
 }
 
 export default async function WmAppLayout({ children }: { children: React.ReactNode }) {
@@ -20,7 +21,7 @@ export default async function WmAppLayout({ children }: { children: React.ReactN
       <link rel="preconnect" href="https://player.vimeo.com" />
       <link rel="preconnect" href="https://i.vimeocdn.com" />
       <WmShell email={session?.email ?? null}>{children}</WmShell>
-      <AiDock />
+      {FEATURES.ai && <AiDock />}
     </WmProvider>
   )
 }

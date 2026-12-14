@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis, Tooltip, ReferenceArea, ReferenceLine, CartesianGrid } from 'recharts'
 import { Sparkles, TrendingDown, History, Brain, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useRouter } from 'next/navigation'
 import { useWm } from '@/lib/wm/context'
+import { FEATURES } from '@/lib/wm/config'
 import { computeSnapshot, type Snapshot } from '@/lib/wm/snapshot'
 import { fetchHistory, type BaseHour } from '@/lib/wm/weather'
 import { formatVis, ZONE_RANK } from '@/lib/wm/physics'
@@ -51,7 +53,7 @@ function emerging(snaps: Snapshot[]): string[] {
   return notes
 }
 
-export default function ForecastPage() {
+function ForecastPageInner() {
   const { strip, settings, hour, mode } = useWm()
   const [hist, setHist] = useState<BaseHour[] | null>(null)
   const [histErr, setHistErr] = useState<string | null>(null)
@@ -173,4 +175,11 @@ export default function ForecastPage() {
       </Card>
     </div>
   )
+}
+
+/** the Predictive & AI page is off while forecasting is outside the agreed scope */
+export default function ForecastPage() {
+  const router = useRouter()
+  useEffect(() => { if (!FEATURES.predictive) router.replace('/wm') }, [router])
+  return FEATURES.predictive ? <ForecastPageInner /> : null
 }

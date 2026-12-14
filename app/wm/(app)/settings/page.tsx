@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { RotateCcw, Video, SlidersHorizontal, Volume2, Check, Zap, Lightbulb } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWm, type WmSettings } from '@/lib/wm/context'
-import { CAMERAS, CAUSE_EFFECT, type Thresholds } from '@/lib/wm/config'
+import { CAMERAS, CAUSE_EFFECT, FEATURES, type Thresholds } from '@/lib/wm/config'
 import { Card } from '@/components/wm/ui'
 
-const FIELDS: { key: keyof Thresholds; label: string; unit: string; help: string }[] = [
+const ALL_FIELDS: { key: keyof Thresholds; label: string; unit: string; help: string }[] = [
   { key: 'visStop', label: 'Journey STOP below', unit: 'm', help: 'No vehicle movement when visibility ahead is below this.' },
   { key: 'visGo', label: 'Journey GO at/above', unit: 'm', help: 'Between STOP and GO: convoy, lights, ≤ 20 km/h.' },
   { key: 'craneGustCaution', label: 'Crane caution gusts', unit: 'km/h', help: 'Monitor lifts above this.' },
@@ -15,6 +15,9 @@ const FIELDS: { key: keyof Thresholds; label: string; unit: string; help: string
   { key: 'dustCaution', label: 'Dust caution', unit: 'µg/m³', help: 'Masks advised.' },
   { key: 'dustStop', label: 'Dust high', unit: 'µg/m³', help: 'FFP2 masks, limit exposure.' },
 ]
+/* visibility limits need journeys; dust limits need the dust sensors */
+const FIELDS = ALL_FIELDS.filter(f =>
+  (FEATURES.journeys || !f.key.startsWith('vis')) && (FEATURES.dustStorm || !f.key.startsWith('dust')))
 
 const VOICES: WmSettings['voice'][] = ['alloy', 'verse', 'sage', 'coral']
 
@@ -37,7 +40,7 @@ function AutomationCard() {
     set({ rows: { ...a.rows, [id]: { ...a.rows[id], [key]: auto } } })
 
   return (
-    <Card title={<span className="flex items-center gap-2"><Zap className="w-4 h-4" /> Automatic actions · cause &amp; effect (R4 · R5)</span>}
+    <Card title={<span className="flex items-center gap-2"><Zap className="w-4 h-4" /> Automatic actions · cause &amp; effect</span>}
       subtitle="Every PAGA announcement and access action needs operator approval by default. A row can run automatically once the HSE-approved cause-and-effect matrix is in force.">
       <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-slate-50 p-3.5">
         <label className="text-[11px] font-semibold text-gray-500">HSE-approved C&amp;E reference
@@ -52,7 +55,7 @@ function AutomationCard() {
       </div>
       <div className="overflow-x-auto mt-3">
         <table className="w-full text-[12px] min-w-[860px]">
-          <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2 w-14">Row</th><th>Cause</th><th>PAGA effect</th><th className="w-[150px]">PAGA mode</th><th>Access effect (EBI)</th><th className="w-[150px]">Access mode</th><th>Beacon</th></tr></thead>
+          <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2 w-14">Row</th><th>Cause</th><th>PAGA effect</th><th className="w-[150px]">PAGA mode</th><th>Access effect (EBI)</th><th className="w-[150px]">Access mode</th>{FEATURES.beacons && <th>Beacon</th>}</tr></thead>
           <tbody>{CAUSE_EFFECT.map(ce => (
             <tr key={ce.id} className="border-t border-slate-100 align-middle">
               <td className="py-2 font-bold">{ce.id}</td>
@@ -61,12 +64,12 @@ function AutomationCard() {
               <td>{ce.paga && <ModeSwitch auto={!!a.rows[ce.id]?.paga} disabled={!on} onChange={v => setRow(ce.id, 'paga', v)} />}</td>
               <td className="text-gray-600">{ce.access ?? '—'}</td>
               <td>{ce.access && <ModeSwitch auto={!!a.rows[ce.id]?.access} disabled={!on} onChange={v => setRow(ce.id, 'access', v)} />}</td>
-              <td className="text-gray-600">{ce.beacon ? <span className="inline-flex items-center gap-1"><Lightbulb className="w-3.5 h-3.5 text-amber-500" />{ce.beacon}</span> : '—'}</td>
+              {FEATURES.beacons && <td className="text-gray-600">{ce.beacon ? <span className="inline-flex items-center gap-1"><Lightbulb className="w-3.5 h-3.5 text-amber-500" />{ce.beacon}</span> : '—'}</td>}
             </tr>
           ))}</tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-gray-400">Beacons are indication only and always follow the TWL zone. Live automatic outputs follow ADNOC&apos;s safety logic review, with a SIL assessment where HSE requires it; they can run in an industrial safety controller instead of the edge servers.</p>
+      <p className="mt-2 text-[11px] text-gray-400">{FEATURES.beacons && 'Beacons are indication only and always follow the TWL zone. '}Live automatic outputs follow ADNOC&apos;s safety logic review, with a SIL assessment where HSE requires it; outputs are only sent through the PAGA and EBI interfaces agreed with ADNOC.</p>
     </Card>
   )
 }
@@ -78,7 +81,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <Card tone="mint" title={<span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Decision limits</span>} subtitle="Applied instantly to journeys, alerts, PAGA suggestions and the AI assistant"
+      <Card tone="mint" title={<span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Decision limits</span>} subtitle={FEATURES.journeys ? 'Applied instantly to journeys, alerts, PAGA suggestions and the AI assistant' : 'Applied instantly to alerts and PAGA suggestions'}
         action={<button onClick={() => { resetSettings(); setUrls({}) }} className="text-[12px] font-semibold text-gray-500 flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" /> Reset all</button>}>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {FIELDS.map(f => (
@@ -114,7 +117,7 @@ export default function SettingsPage() {
         <p className="mt-2 text-[11px] text-gray-400">Plant cameras come through the Honeywell DVM connector (SDK or stream export).</p>
       </Card>
 
-      <Card title={<span className="flex items-center gap-2"><Volume2 className="w-4 h-4" /> AI voice</span>} subtitle="Voice used for spoken AI replies and PAGA previews">
+      <Card title={<span className="flex items-center gap-2"><Volume2 className="w-4 h-4" /> {FEATURES.ai ? 'AI voice' : 'Preview voice'}</span>} subtitle={FEATURES.ai ? 'Voice used for spoken AI replies and PAGA previews' : 'Voice used to preview PAGA messages before they are sent'}>
         <div className="flex flex-wrap gap-2">
           {VOICES.map(v => (
             <button key={v} onClick={() => updateSettings({ voice: v })}

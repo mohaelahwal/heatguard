@@ -6,7 +6,7 @@ import { Truck, Video, X, Sparkles, CircleCheck, Ban, Clock, Route as RouteIcon,
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, ReferenceLine, Tooltip } from 'recharts'
 import { cn } from '@/lib/utils'
 import { useWm } from '@/lib/wm/context'
-import { CAMERAS, ROUTES } from '@/lib/wm/config'
+import { CAMERAS, FEATURES, ROUTES } from '@/lib/wm/config'
 import { formatVis } from '@/lib/wm/physics'
 import type { CameraStatus, Decision } from '@/lib/wm/snapshot'
 import { Card, DecisionPill, DECISION_STYLE, timeLabel } from '@/components/wm/ui'
@@ -54,7 +54,7 @@ export default function JourneysPage() {
   return (
     <div className="space-y-5">
       {/* rule banner */}
-      <div className="rounded-3xl bg-[#0C2A1F] text-white p-5 flex flex-wrap items-center gap-5">
+      {FEATURES.journeys && <div className="rounded-3xl bg-[#0C2A1F] text-white p-5 flex flex-wrap items-center gap-5">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-[#00D15A]/15 flex items-center justify-center"><Truck className="w-5 h-5 text-[#00D15A]" /></div>
           <div>
@@ -74,10 +74,10 @@ export default function JourneysPage() {
           </div>
         ))}
         <Link href="/wm/settings" className="text-[11px] text-white/60 hover:text-white flex items-center gap-1"><Settings className="w-3.5 h-3.5" /> Limits</Link>
-      </div>
+      </div>}
 
       {/* routes */}
-      <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-5 gap-4">
+      {FEATURES.journeys && <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-5 gap-4">
         {s.routes.map(r => {
           const def = ROUTES.find(x => x.id === r.id)!
           return (
@@ -118,12 +118,12 @@ export default function JourneysPage() {
             </div>
           )
         })}
-      </div>
+      </div>}
 
       {/* CCTV wall */}
-      <Card tone="mint" title={<span className="flex items-center gap-2"><Video className="w-4 h-4" /> CCTV wall — roads & fields</span>}
-        subtitle="Click a camera to enlarge. Stream sources are managed in Settings."
-        action={<button onClick={() => askWm('Look at the camera visibility readings: which roads are passable right now and which should stay closed?')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
+      <Card tone="mint" title={<span className="flex items-center gap-2"><Video className="w-4 h-4" /> {FEATURES.journeys ? 'CCTV wall — roads & fields' : 'Cameras · Honeywell DVM'}</span>}
+        subtitle={FEATURES.journeys ? 'Click a camera to enlarge. Stream sources are managed in Settings.' : 'Selected outdoor cameras, view-only through Honeywell DVM. Click a camera to enlarge; sources are set in Settings.'}
+        action={FEATURES.ai && <button onClick={() => askWm('Look at the camera visibility readings: which roads are passable right now and which should stay closed?')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {s.cameras.map(c => (
             <CameraFeed key={c.id} cam={c} url={settings.cameraUrls[c.id]} time={s.time} night={night} onClick={() => setSelected(c)} />
@@ -132,7 +132,7 @@ export default function JourneysPage() {
       </Card>
 
       {/* journey log */}
-      <Card title="Journey log" subtitle="Departure requests this shift">
+      {FEATURES.journeys && <Card title="Journey log" subtitle="Departure requests this shift">
         {log.length === 0 ? <p className="text-[12px] text-gray-400">No requests yet. Use “Request departure” on a route.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-[12px]">
@@ -143,7 +143,7 @@ export default function JourneysPage() {
             </table>
           </div>
         )}
-      </Card>
+      </Card>}
 
       {/* camera modal */}
       {selected && (() => {
@@ -159,12 +159,14 @@ export default function JourneysPage() {
                 <div className="space-y-1.5 text-[12px]">
                   <p className="text-[15px] font-bold text-gray-900">{meta.name}</p>
                   <p className="text-gray-500">Route {meta.route} · {meta.facing} · {Math.hypot(meta.eastKm, meta.northKm).toFixed(1)} km from plant</p>
+                  {FEATURES.journeys ? <>
                   <p>Visibility <b>{formatVis(live.visM)}</b> · dust <b>{live.dust.toLocaleString()} µg/m³</b></p>
                   <DecisionPill d={live.decision} />
-                  <button onClick={() => { askWm(`Camera ${meta.id} (${meta.name}) shows ${formatVis(live.visM)}. Can a convoy pass here now, and when will it improve?`); setSelected(null) }}
-                    className="mt-2 flex items-center gap-1.5 text-[12px] font-bold text-[#0C2A1F] bg-[#00D15A]/15 rounded-xl px-3 py-2"><Sparkles className="w-3.5 h-3.5" /> Ask AI about this road</button>
+                  </> : <p className="text-gray-500">Source: Honeywell DVM · view-only. Recording stays in DVM.</p>}
+                  {FEATURES.ai && <button onClick={() => { askWm(`Camera ${meta.id} (${meta.name}) shows ${formatVis(live.visM)}. Can a convoy pass here now, and when will it improve?`); setSelected(null) }}
+                    className="mt-2 flex items-center gap-1.5 text-[12px] font-bold text-[#0C2A1F] bg-[#00D15A]/15 rounded-xl px-3 py-2"><Sparkles className="w-3.5 h-3.5" /> Ask AI about this road</button>}
                 </div>
-                <div className="h-[150px]">
+                {FEATURES.journeys && <div className="h-[150px]">
                   <p className="text-[10px] uppercase font-semibold text-gray-400 mb-1">Visibility at this camera over the timeline</p>
                   <ResponsiveContainer width="100%" height="90%">
                     <AreaChart data={camTrend} margin={{ left: -18, right: 6, top: 4 }}>
@@ -177,7 +179,7 @@ export default function JourneysPage() {
                       <Area dataKey="vis" stroke="#B8844F" fill="#E8C98F" type="monotone" />
                     </AreaChart>
                   </ResponsiveContainer>
-                </div>
+                </div>}
               </div>
             </div>
           </div>

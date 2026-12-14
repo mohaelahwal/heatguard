@@ -2,9 +2,9 @@
 
 import { Pause, Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { DEFAULT_ZONE_CONTROLS, type TwlZone } from '@/lib/wm/config'
+import { DEFAULT_ZONE_CONTROLS, FEATURES, type TwlZone } from '@/lib/wm/config'
 import type { Decision, Severity } from '@/lib/wm/snapshot'
-import { useWm, MODE_LABEL } from '@/lib/wm/context'
+import { useWm, MODE_LABEL, MODES } from '@/lib/wm/context'
 import type { Mode } from '@/lib/wm/snapshot'
 
 export const BRAND = '#00D15A'
@@ -15,6 +15,11 @@ export const DECISION_STYLE: Record<Decision, { label: string; pill: string; dot
   caution: { label: 'CAUTION', pill: 'bg-amber-50 text-amber-700 ring-amber-200',       dot: 'bg-amber-500',  hex: '#F59E0B' },
   stop:    { label: 'STOP',    pill: 'bg-red-50 text-red-700 ring-red-200',             dot: 'bg-red-500',    hex: '#EF4444' },
 }
+
+/** legend for the timeline strip: journey decision, or the worst TWL zone when journeys are out of scope */
+export const STRIP_LABEL: Record<Decision, string> = FEATURES.journeys
+  ? { go: 'GO', caution: 'CAUTION', stop: 'STOP' }
+  : { go: 'Unrestricted / Acclim.', caution: 'Buffer', stop: 'Withdrawal' }
 
 export const SEVERITY_STYLE: Record<Severity, { pill: string; bar: string }> = {
   critical: { pill: 'bg-red-50 text-red-700 ring-red-200',       bar: 'bg-red-500' },
@@ -91,11 +96,12 @@ export function timeLabel(t: string): string {
 
 export function ModeSwitch({ dark = false }: { dark?: boolean }) {
   const { mode, setMode } = useWm()
-  const opts: { id: Mode; label: string }[] = [
+  const all: { id: Mode; label: string }[] = [
     { id: 'live', label: 'Live' },
     { id: 'storm', label: 'Dust storm' },
     { id: 'heat', label: 'Heatwave' },
   ]
+  const opts = all.filter(o => MODES.includes(o.id))
   return (
     <div className={cn('inline-flex p-0.5 rounded-xl text-[11px] font-semibold', dark ? 'bg-white/10' : 'bg-slate-100')} role="tablist" aria-label="Data mode">
       {opts.map(o => (
@@ -168,7 +174,7 @@ export function Timeline({ dark = false, compact = false }: { dark?: boolean; co
           {!compact && (
             <div className="flex h-2 gap-[1px] mb-1 rounded overflow-hidden" aria-hidden>
               {strip.slice(day.from, day.to + 1).map((s, j) => (
-                <span key={j} className="flex-1" title={`${timeLabel(s.snap.time)} · journeys ${DECISION_STYLE[s.decision].label}`}
+                <span key={j} className="flex-1" title={`${timeLabel(s.snap.time)} · ${FEATURES.journeys ? 'journeys' : 'worst TWL'} ${STRIP_LABEL[s.decision]}`}
                   style={{ background: DECISION_STYLE[s.decision].hex, opacity: day.from + j === hour ? 1 : 0.5 }} />
               ))}
             </div>

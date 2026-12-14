@@ -5,14 +5,14 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import {
   Box, Map as MapIcon, Play, Eye, CloudFog, Wind, Thermometer, RadioTower, Siren, Sparkles,
-  ShieldAlert, ArrowUp, ChevronRight, RotateCw, Video,
+  ShieldAlert, ArrowUp, ChevronRight, RotateCw, Video, Droplets, Megaphone, DoorClosed,
 } from 'lucide-react'
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Tooltip, ReferenceLine, CartesianGrid } from 'recharts'
 import { cn } from '@/lib/utils'
 import { useWm, MODE_LABEL } from '@/lib/wm/context'
-import { SITE, DEFAULT_ZONE_CONTROLS } from '@/lib/wm/config'
+import { SITE, DEFAULT_ZONE_CONTROLS, FEATURES, type TwlZone } from '@/lib/wm/config'
 import { compass, formatVis } from '@/lib/wm/physics'
-import { Card, DecisionPill, SeverityPill, Timeline, ZonePill, DECISION_STYLE, timeLabel } from '@/components/wm/ui'
+import { Card, DecisionPill, SeverityPill, Timeline, ZonePill, DECISION_STYLE, STRIP_LABEL, timeLabel } from '@/components/wm/ui'
 import { CameraFeed } from '@/components/wm/camera-feed'
 import { askWm } from '@/components/wm/ai-dock'
 import { RouteCctvModal } from '@/components/wm/route-cctv'
@@ -87,6 +87,7 @@ export default function CommandCenter() {
   const chart = strip.map((x, i) => ({
     i, label: x.snap.time.slice(11, 16),
     vis: Math.max(5, x.snap.plant.minVisM),
+    ta: x.snap.plant.ta,
     twl: x.snap.plant.minTwl,
     dust: x.snap.plant.maxDust,
   }))
@@ -142,7 +143,7 @@ export default function CommandCenter() {
                     <Play className="w-3.5 h-3.5" />Intro
                   </button>
                 </Glass>
-                {view === 'twin' && (
+                {view === 'twin' && FEATURES.h2sDrill && (
                   <button onClick={() => setShowH2S(v => !v)} className={cn('flex items-center gap-1.5 px-3 py-2 rounded-2xl text-[11px] font-bold ring-1 backdrop-blur', showH2S ? 'bg-[#C8E03A] text-[#0C2A1F] ring-[#C8E03A]' : 'bg-[#0C2A1F]/70 text-white ring-white/10')}>
                     <ShieldAlert className="w-3.5 h-3.5" /> H2S drill
                   </button>
@@ -152,10 +153,15 @@ export default function CommandCenter() {
 
             {/* KPI column */}
             <div className="absolute z-30 left-4 top-28 hidden md:flex flex-col gap-2.5 pointer-events-none [@media(max-height:880px)]:gap-1.5 [@media(max-height:880px)]:top-[104px]">
+              {FEATURES.dustStorm ? (<>
               <Kpi icon={Eye} label="Min visibility" value={formatVis(s.plant.minVisM)} tone={DECISION_STYLE[visDecision].hex}
                 sub={<>Journeys: {routeStops ? <b className="text-red-300">{routeStops} STOP</b> : <b className="text-emerald-300">no stops</b>}</>} />
               <Kpi icon={CloudFog} label="Airborne dust" value={<>{s.plant.maxDust.toLocaleString()}<span className="text-[11px] text-white/50 ml-1">µg/m³</span></>}
                 tone={s.plant.maxDust >= settings.thresholds.dustStop ? '#F87171' : s.plant.maxDust >= settings.thresholds.dustCaution ? '#FBBF24' : undefined} />
+              </>) : (
+                <Kpi icon={Droplets} label="Air temp · humidity" value={<>{s.plant.ta}<span className="text-[13px] text-white/50 ml-0.5">°C · {s.plant.rh}%</span></>}
+                  sub="Main plant average · from the DCS" />
+              )}
               <Kpi icon={Wind} label="Wind · gusts" value={<span className="flex items-center gap-2">{s.plant.windKmh}<span className="text-[13px] text-white/50">/ {s.plant.gustKmh} km/h</span>
                 <ArrowUp className="w-5 h-5 text-[#00D15A]" style={{ transform: `rotate(${s.plant.windDir + 180}deg)` }} /></span>}
                 sub={`From ${compass(s.plant.windDir)} · crane limit ${settings.thresholds.craneGustStop} km/h`}
@@ -166,7 +172,7 @@ export default function CommandCenter() {
             </div>
 
             {/* Journey board */}
-            <Glass className="absolute z-30 right-4 top-28 w-[300px] hidden lg:block p-3.5">
+            {FEATURES.journeys && <Glass className="absolute z-30 right-4 top-28 w-[300px] hidden lg:block p-3.5">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-[11px] uppercase tracking-wider text-white/60 font-bold">Journey decisions</p>
                 <Link href="/wm/journeys" className="text-[11px] text-[#00D15A] font-semibold flex items-center">CCTV <ChevronRight className="w-3 h-3" /></Link>
@@ -186,18 +192,68 @@ export default function CommandCenter() {
                   </button>
                 ))}
               </div>
-              <button onClick={() => askWm('Which journeys can go now, which must wait, and when will they clear?')}
+              {FEATURES.ai && <button onClick={() => askWm('Which journeys can go now, which must wait, and when will they clear?')}
                 className="mt-3 w-full flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#0C2A1F] bg-[#00D15A] rounded-xl py-2">
                 <Sparkles className="w-3.5 h-3.5" /> Ask AI for a journey plan
-              </button>
-            </Glass>
+              </button>}
+            </Glass>}
+
+            {/* Safety actions (journeys out of scope) */}
+            {!FEATURES.journeys && (
+              <Glass className="absolute z-30 right-4 top-28 w-[300px] hidden lg:block p-3.5">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[11px] uppercase tracking-wider text-white/60 font-bold">Safety actions</p>
+                  <Link href="/wm/alerts" className="text-[11px] text-[#00D15A] font-semibold flex items-center">Alerts &amp; PAGA <ChevronRight className="w-3 h-3" /></Link>
+                </div>
+                <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1">Stations by TWL zone</p>
+                <div className="grid grid-cols-2 gap-1.5 mb-2.5">
+                  {(Object.keys(DEFAULT_ZONE_CONTROLS) as TwlZone[]).map(z => {
+                    const n = s.stations.filter(st => !st.stale && st.zone === z).length
+                    return (
+                      <div key={z} className="flex items-center gap-1.5 rounded-lg bg-white/5 px-2 py-1.5">
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ background: DEFAULT_ZONE_CONTROLS[z].color }} />
+                        <span className="text-[10.5px] text-white/70 truncate flex-1">{DEFAULT_ZONE_CONTROLS[z].label}</span>
+                        <span className="text-[12px] font-bold">{n}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+                {(() => {
+                  const held = s.alerts.find(a => a.access?.target === 'Red Zone boom barrier')
+                  const paga = s.alerts.filter(a => a.paga)
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 rounded-xl bg-white/5 px-2.5 py-2">
+                        <DoorClosed className="w-4 h-4 text-white/60 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[12px] font-semibold">Red Zone boom barrier</p>
+                          <p className="text-[10px] text-white/50 truncate">{held ? 'Entry for heat-stress permit holders' : 'Normal access'} · EBI R600</p>
+                        </div>
+                        <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', held ? 'bg-red-500/90 text-white' : 'bg-emerald-400/90 text-[#0C2A1F]')}>{held ? 'RESTRICT' : 'OPEN'}</span>
+                      </div>
+                      <div className="flex items-center gap-2 rounded-xl bg-white/5 px-2.5 py-2">
+                        <Megaphone className="w-4 h-4 text-white/60 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[12px] font-semibold">PAGA · Tyco ACE 100</p>
+                          <p className="text-[10px] text-white/50 truncate">{paga.length ? `${paga.length} announcement${paga.length > 1 ? 's' : ''} suggested` : 'No announcement needed'}</p>
+                        </div>
+                        <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', paga.length ? 'bg-amber-400/90 text-[#0C2A1F]' : 'bg-white/15 text-white/80')}>{paga.length || '—'}</span>
+                      </div>
+                    </div>
+                  )
+                })()}
+                <Link href="/wm/alerts" className="mt-3 w-full flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#0C2A1F] bg-[#00D15A] rounded-xl py-2">
+                  <Siren className="w-3.5 h-3.5" /> Review alerts and approve actions
+                </Link>
+              </Glass>
+            )}
 
             {/* Timeline */}
             <Glass className="absolute z-30 left-4 right-4 bottom-4 lg:right-[340px] px-4 py-3">
               <div className="flex items-center justify-between mb-1">
-                <p className="text-[10px] uppercase tracking-wider text-white/60 font-bold">{mode === 'live' ? '7-day forecast · pick a day, drag through the hours' : `${MODE_LABEL[mode]} · drag to move through time`}</p>
+                <p className="text-[10px] uppercase tracking-wider text-white/60 font-bold">{mode === 'live' ? (FEATURES.journeys ? '7-day forecast · pick a day, drag through the hours' : '7-day outlook · pick a day, drag through the hours') : `${MODE_LABEL[mode]} · drag to move through time`}</p>
                 <div className="hidden sm:flex items-center gap-3 text-[10px] text-white/60">
-                  {(['go', 'caution', 'stop'] as const).map(d => <span key={d} className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm" style={{ background: DECISION_STYLE[d].hex }} />{DECISION_STYLE[d].label}</span>)}
+                  {(['go', 'caution', 'stop'] as const).map(d => <span key={d} className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm" style={{ background: DECISION_STYLE[d].hex }} />{STRIP_LABEL[d]}</span>)}
                 </div>
               </div>
               <Timeline dark />
@@ -208,19 +264,22 @@ export default function CommandCenter() {
 
       {/* ─── BELOW THE FOLD ───────────────────────────────────── */}
       <div className="p-4 lg:p-6 grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <Card className="xl:col-span-7" title="Outlook" subtitle={`Min visibility and worst TWL · ${mode === 'live' ? 'next 7 days' : '7-day outlook'} · marker = selected time`}>
+        <Card className="xl:col-span-7" title="Outlook" subtitle={`${FEATURES.dustStorm ? 'Min visibility' : 'Air temperature'} and worst TWL · 7 days · marker = selected time`}>
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chart} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
                 <CartesianGrid stroke="#EEF2F0" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#9CA3AF' }} interval={Math.ceil(chart.length / 12)} />
-                <YAxis yAxisId="vis" scale="log" domain={[5, 20000]} ticks={[10, 100, 1000, 10000]} tick={{ fontSize: 10, fill: '#9CA3AF' }} tickFormatter={v => (v >= 1000 ? `${v / 1000}k` : String(v))} />
+                {FEATURES.dustStorm ? <YAxis yAxisId="vis" scale="log" domain={[5, 20000]} ticks={[10, 100, 1000, 10000]} tick={{ fontSize: 10, fill: '#9CA3AF' }} tickFormatter={v => (v >= 1000 ? `${v / 1000}k` : String(v))} />
+                  : <YAxis yAxisId="vis" domain={['dataMin - 2', 'dataMax + 2']} tick={{ fontSize: 10, fill: '#9CA3AF' }} tickFormatter={v => `${Math.round(v)}°`} />}
                 <YAxis yAxisId="twl" orientation="right" domain={[60, 380]} tick={{ fontSize: 10, fill: '#9CA3AF' }} />
-                <Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} formatter={(v: unknown, n: unknown) => (n === 'vis' ? [formatVis(Number(v)), 'Min visibility'] : [`${v} W/m²`, 'Worst TWL'])} />
-                <ReferenceLine yAxisId="vis" y={settings.thresholds.visStop} stroke="#EF4444" strokeDasharray="4 3" />
-                <ReferenceLine yAxisId="vis" y={settings.thresholds.visGo} stroke="#F59E0B" strokeDasharray="4 3" />
+                <Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} formatter={(v: unknown, n: unknown) => (n === 'vis' ? [formatVis(Number(v)), 'Min visibility'] : n === 'ta' ? [`${v} °C`, 'Air temperature'] : [`${v} W/m²`, 'Worst TWL'])} />
+                {FEATURES.dustStorm && <ReferenceLine yAxisId="vis" y={settings.thresholds.visStop} stroke="#EF4444" strokeDasharray="4 3" />}
+                {FEATURES.dustStorm && <ReferenceLine yAxisId="vis" y={settings.thresholds.visGo} stroke="#F59E0B" strokeDasharray="4 3" />}
                 <ReferenceLine yAxisId="vis" x={chart[hour]?.label} stroke="#0C2A1F" />
-                <Area yAxisId="vis" dataKey="vis" stroke="#B8844F" fill="#E8C98F" fillOpacity={0.5} type="monotone" />
+                {FEATURES.dustStorm
+                  ? <Area yAxisId="vis" dataKey="vis" stroke="#B8844F" fill="#E8C98F" fillOpacity={0.5} type="monotone" />
+                  : <Area yAxisId="vis" dataKey="ta" stroke="#B8844F" fill="#E8C98F" fillOpacity={0.35} type="monotone" />}
                 <Line yAxisId="twl" dataKey="twl" stroke="#00D15A" strokeWidth={2} dot={false} type="monotone" />
               </ComposedChart>
             </ResponsiveContainer>
@@ -244,7 +303,7 @@ export default function CommandCenter() {
           </div>
         </Card>
 
-        <Card className="xl:col-span-8" title="Road & field cameras" subtitle="Visibility check before departure"
+        <Card className="xl:col-span-8" title={FEATURES.journeys ? 'Road & field cameras' : 'Cameras · Honeywell DVM'} subtitle={FEATURES.journeys ? 'Visibility check before departure' : 'Selected outdoor cameras, view-only'}
           action={<Link href="/wm/journeys" className="text-[12px] font-semibold text-[#00A847]">All 8 cameras →</Link>}>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {s.cameras.slice(0, 4).map(c => (
@@ -263,10 +322,10 @@ export default function CommandCenter() {
               </div>
             ))}
           </div>
-          <button onClick={() => askWm('Summarise the heat-stress situation and the controls supervisors must apply now.')}
+          {FEATURES.ai && <button onClick={() => askWm('Summarise the heat-stress situation and the controls supervisors must apply now.')}
             className="mt-3 w-full flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#0C2A1F] bg-[#00D15A]/15 hover:bg-[#00D15A]/25 rounded-xl py-2">
             <RotateCw className="w-3.5 h-3.5" /> Ask AI about heat controls
-          </button>
+          </button>}
         </Card>
       </div>
     </div>

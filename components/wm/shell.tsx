@@ -10,6 +10,7 @@ import {
 import { cn } from '@/lib/utils'
 import { AdnocLogo } from '@/components/wm/adnoc-logo'
 import { useWm } from '@/lib/wm/context'
+import { FEATURES } from '@/lib/wm/config'
 import { logoutWmUser } from '@/lib/actions/wm-auth'
 import { ModeSwitch, Timeline } from './ui'
 import { PageInfoButton } from './page-info'
@@ -17,10 +18,10 @@ import { StatusBand } from './status-band'
 
 export const NAV = [
   { href: '/wm',              label: 'Command Center',  icon: LayoutDashboard },
-  { href: '/wm/journeys',     label: 'Journeys & CCTV', icon: Video },
+  { href: '/wm/journeys',     label: FEATURES.journeys ? 'Journeys & CCTV' : 'CCTV', icon: Video },
   { href: '/wm/stations',     label: 'Weather Stations', icon: RadioTower },
   { href: '/wm/twl',          label: 'Heat Stress (TWL)', icon: Thermometer },
-  { href: '/wm/forecast',     label: 'Predictive & AI', icon: TrendingUp },
+  ...(FEATURES.predictive ? [{ href: '/wm/forecast', label: 'Predictive & AI', icon: TrendingUp }] : []),
   { href: '/wm/alerts',       label: 'Alerts & PAGA', icon: Megaphone },
   { href: '/wm/integrations', label: 'Integrations',    icon: Network },
   { href: '/wm/reports',      label: 'Reports',         icon: FileText },

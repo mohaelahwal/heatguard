@@ -1,7 +1,7 @@
 'use client'
 
 import { useFormState, useFormStatus } from 'react-dom'
-import { CloudFog, Eye, Thermometer, Megaphone, Loader2, Lock } from 'lucide-react'
+import { Gauge, Box, Thermometer, Megaphone, Loader2, Lock } from 'lucide-react'
 import { AdnocLogo } from '@/components/wm/adnoc-logo'
 import { loginWmUser, type WmLoginState } from '@/lib/actions/wm-auth'
 
@@ -33,16 +33,16 @@ export default function WmLoginPage() {
           </div>
         </div>
         <div className="relative max-w-md">
-          <h1 className="text-4xl font-bold leading-tight">See the storm before your crews do.</h1>
+          <h1 className="text-4xl font-bold leading-tight">Know the heat risk before your crews do.</h1>
           <p className="mt-4 text-white/70 text-[15px] leading-relaxed">
-            Station network, Thermal Work Limit, visibility-based journey control, CCTV and an AI operator assistant — in one command center for desert operations.
+            Plant weather stations, Thermal Work Limit, PAGA and access actions, CCTV and a 3D digital twin, in one command center for desert operations.
           </p>
           <ul className="mt-8 space-y-3 text-[13px] text-white/80">
             {[
-              [Eye, 'Journey GO / CAUTION / STOP from live visibility'],
+              [Gauge, 'Live station data from the control system'],
               [Thermometer, 'TWL heat-stress zones across every station'],
-              [CloudFog, 'Dust-storm tracking with a forecast timeline'],
-              [Megaphone, 'PAGA announcements in English & Arabic'],
+              [Box, '3D digital twin of the plant'],
+              [Megaphone, 'PAGA announcements and Red Zone access actions'],
             ].map(([Icon, text]) => {
               const I = Icon as React.ElementType
               return <li key={text as string} className="flex items-center gap-3"><span className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center"><I className="w-4 h-4 text-[#00D15A]" /></span>{text as string}</li>

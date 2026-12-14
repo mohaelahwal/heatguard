@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, causeEffectFor, type CauseEffect, type Thresholds, type TwlZone, type ZoneControl } from './config'
+import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, FEATURES, causeEffectFor, type CauseEffect, type Thresholds, type TwlZone, type ZoneControl } from './config'
 import { computeSnapshot, ncmAlert, sortAlerts, type Decision, type Mode, type NcmWarning, type Snapshot } from './snapshot'
 import { fetchBaseForecast, heatwaveBase, nowIndex, syntheticBase, type BaseHour } from './weather'
 
@@ -82,7 +82,7 @@ function save(key: string, value: unknown) {
 }
 
 export function WmProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<Mode>('storm')
+  const [mode, setModeState] = useState<Mode>(DEFAULT_MODE)
   const [hour, setHourState] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [live, setLive] = useState<BaseHour[] | null>(null)
@@ -91,8 +91,8 @@ export function WmProvider({ children }: { children: ReactNode }) {
 
   // restore per-viewer preferences
   useEffect(() => {
-    const prefs = load<{ mode: Mode }>('wm:prefs', { mode: 'storm' })
-    if (prefs.mode === 'live' || prefs.mode === 'storm' || prefs.mode === 'heat') setModeState(prefs.mode)
+    const prefs = load<{ mode: Mode }>('wm:prefs', { mode: DEFAULT_MODE })
+    if (MODES.includes(prefs.mode)) setModeState(prefs.mode)
     setSettings(load('wm:settings', DEFAULT_SETTINGS))
   }, [])
 
@@ -159,8 +159,10 @@ export function WmProvider({ children }: { children: ReactNode }) {
     if (!base) return []
     return Array.from({ length: maxHour + 1 }, (_, i) => {
       const snap = computeSnapshot(base, i, mode, settings.thresholds, settings.zones, false)
-      const decision: Decision = snap.routes.some(r => r.decision === 'stop') ? 'stop'
-        : snap.routes.some(r => r.decision === 'caution') ? 'caution' : 'go'
+      // journeys in scope: colour by route decision; otherwise by the worst TWL zone
+      const decision: Decision = FEATURES.journeys
+        ? (snap.routes.some(r => r.decision === 'stop') ? 'stop' : snap.routes.some(r => r.decision === 'caution') ? 'caution' : 'go')
+        : (snap.plant.worstZone === 'withdrawal' ? 'stop' : snap.plant.worstZone === 'buffer' ? 'caution' : 'go')
       return { decision, snap }
     })
   }, [base, mode, maxHour, settings.thresholds, settings.zones])
@@ -190,6 +192,10 @@ export function useWm() {
   if (!ctx) throw new Error('useWm must be used inside <WmProvider>')
   return ctx
 }
+
+/** modes offered in the header (dust storm only when visibility and dust are in scope) */
+export const MODES: Mode[] = FEATURES.dustStorm ? ['live', 'storm', 'heat'] : ['live', 'heat']
+const DEFAULT_MODE: Mode = FEATURES.dustStorm ? 'storm' : 'heat'
 
 export const MODE_LABEL: Record<Mode, string> = {
   live:  'Live',

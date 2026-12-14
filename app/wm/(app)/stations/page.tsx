@@ -4,14 +4,27 @@ import dynamic from 'next/dynamic'
 import { Check, Minus, Wifi, WifiOff, TriangleAlert, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWm } from '@/lib/wm/context'
-import { SENSOR_LABEL, STATIONS, type SensorKey } from '@/lib/wm/config'
+import { FEATURES, SENSOR_LABEL, STATIONS, type SensorKey } from '@/lib/wm/config'
 import { compass, formatVis } from '@/lib/wm/physics'
 import { Card, ZonePill } from '@/components/wm/ui'
 import { askWm } from '@/components/wm/ai-dock'
 
 const RegionMap = dynamic(() => import('@/components/wm/region-map'), { ssr: false })
 
-const SENSORS: SensorKey[] = ['ta', 'rh', 'wind', 'pressure', 'solar', 'globe', 'visibility', 'dust']
+const SENSORS: SensorKey[] = FEATURES.newSensors ? ['ta', 'rh', 'wind', 'pressure', 'solar', 'globe', 'visibility', 'dust'] : ['ta', 'rh', 'wind', 'pressure']
+
+/* installed sensors as reported by ADNOC (questionnaire Q2) */
+const INSTALLED = [
+  { type: 'Vaisala · main gas plant (PKG 2, 3 and 4)', logger: 'QML201 logger · NM10 · Modbus TCP over fibre', items: [['Temperature', 'HMT333'], ['Relative humidity', 'HMT337'], ['Barometric pressure', 'PMT16A'], ['Wind speed & direction', 'WMT703']] },
+  { type: 'Muir Matheson · well pads (PKG 01)', logger: 'CR1000 logger · analogue signals to the DCS', items: [['Temperature & humidity', 'CSI HygroVUE10'], ['Barometric pressure', 'CSI BaroVUE10'], ['Wind speed & direction', 'Windsonic60 (ultrasonic)']] },
+]
+
+/* how the platform handles the site as reported (questionnaire answers) */
+const NOTES = [
+  { gap: 'Station data from the control system', impact: 'ADNOC prefers the new system to collect station data from the DCS.', fix: 'All values read from Honeywell Experion R530 over Modbus TCP; nothing connected at the station loggers', req: 'Q6, Q7' },
+  { gap: 'No plant historian, no historical weather data', impact: 'There is no past site data to start from.', fix: 'Heatguard keeps its own history of readings, TWL, alarms and actions from commissioning', req: 'Q9, Q10' },
+  { gap: 'No black-globe or solar radiation sensor', impact: 'TWL needs radiant heat, which no station measures.', fix: 'Globe temperature estimated from air temperature, wind and the calculated sun position; shown as estimated', req: 'Q2' },
+]
 
 const GAPS = [
   { gap: 'No black-globe temperature or solar radiation at any station', impact: 'TWL uses an estimated globe temperature (from modelled solar radiation, dust and wind) — conservative but not measured.', fix: '13 × Zone 1 black-globe sensors (one per station), wired to the station logger or a DCS input', req: 'R1 · R2' },
@@ -35,11 +48,12 @@ export default function StationsPage() {
           <div className="relative h-[420px] bg-[#0C2A1F]">
             <RegionMap snap={s} intro={false} introKey={0} onIntroDone={() => {}} interactive focus="site" />
             <div className="absolute left-3 top-3 rounded-xl bg-[#0C2A1F]/80 text-white px-3 py-2 text-[11px]">
-              <p className="font-bold">Station network · 13 stations</p>
-              <p className="text-white/60">4 × Vaisala (main plant, via DCS) · 9 × Muir Matheson (well pads, via DCS)</p>
+              <p className="font-bold">Station network</p>
+              <p className="text-white/60">Vaisala (main plant) · Muir Matheson (well pads) · all read from the DCS</p>
             </div>
           </div>
         </Card>
+{FEATURES.newSensors ? (
         <Card tone="mint" className="xl:col-span-5" title="Sensor coverage" subtitle="How many of the 13 stations measure each parameter">
           <div className="space-y-2">
             {coverage.map(c => (
@@ -53,14 +67,29 @@ export default function StationsPage() {
             ))}
           </div>
         </Card>
+        ) : (
+        <Card tone="mint" className="xl:col-span-5" title="Installed sensors" subtitle="As reported by ADNOC · read through the DCS">
+          <div className="space-y-3">
+            {INSTALLED.map(t => (
+              <div key={t.type} className="rounded-2xl bg-white/70 p-3">
+                <p className="text-[12.5px] font-bold text-gray-900">{t.type}</p>
+                <p className="text-[10.5px] text-gray-400 mb-1.5">{t.logger}</p>
+                {t.items.map(([what, model]) => (
+                  <div key={what} className="flex items-center justify-between text-[12px] py-0.5"><span className="text-gray-600 flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600" />{what}</span><span className="font-semibold text-gray-800">{model}</span></div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Card>
+        )}
       </div>
 
       <Card title="Live station readings" subtitle="Selected time on the timeline · decisions exclude offline stations">
         <div className="overflow-x-auto -mx-1">
-          <table className="w-full text-[12px] min-w-[1100px]">
+          <table className={cn('w-full text-[12px]', FEATURES.dustStorm ? 'min-w-[1100px]' : 'min-w-[860px]')}>
             <thead>
               <tr className="text-left text-[10px] uppercase text-gray-400">
-                <th className="py-2 px-1">Station</th><th>Model / comms</th><th>Status</th><th>Ta</th><th>RH</th><th>Wind</th><th>Visibility</th><th>Dust</th><th>TWL</th>
+                <th className="py-2 px-1">Station</th><th>Model / comms</th><th>Status</th><th>Ta</th><th>RH</th><th>Wind</th>{FEATURES.dustStorm && <><th>Visibility</th><th>Dust</th></>}<th>Pressure</th><th>TWL</th>
                 {SENSORS.map(k => <th key={k} className="text-center px-1">{SENSOR_LABEL[k].split(' ')[0]}</th>)}
               </tr>
             </thead>
@@ -74,10 +103,13 @@ export default function StationsPage() {
                     : <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><Wifi className="w-3.5 h-3.5" />{st.lastSeenMin} min</span>}</td>
                   <td>{st.ta}°C</td><td>{st.rh}%</td>
                   <td>{st.windKmh} <span className="text-gray-400">/{st.gustKmh}</span> {compass(st.windDir)}</td>
+                  {FEATURES.dustStorm && <>
                   <td><span className={cn('inline-block px-2 py-0.5 rounded-lg text-[11.5px] font-semibold',
                     st.visM < settings.thresholds.visStop ? 'bg-red-50 text-red-700' : st.visM < settings.thresholds.visGo ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')}>{formatVis(st.visM)}</span></td>
                   <td><span className={cn('inline-block px-2 py-0.5 rounded-lg text-[11.5px] font-semibold',
                     st.dust >= settings.thresholds.dustStop ? 'bg-red-50 text-red-700' : st.dust >= settings.thresholds.dustCaution ? 'bg-amber-50 text-amber-700' : 'text-gray-700')}>{st.dust.toLocaleString()}</span></td>
+                  </>}
+                  <td>{st.pressure} hPa</td>
                   <td>{st.stale ? '—' : <span className="flex items-center gap-1.5">{st.twl}<ZonePill zone={st.zone} /></span>}</td>
                   {SENSORS.map(k => <td key={k} className="text-center">{st.sensors.includes(k) ? <Check className="w-3.5 h-3.5 text-emerald-600 inline" /> : <Minus className="w-3.5 h-3.5 text-gray-300 inline" />}</td>)}
                 </tr>
@@ -87,11 +119,11 @@ export default function StationsPage() {
         </div>
       </Card>
 
-      <Card title={<span className="flex items-center gap-2"><TriangleAlert className="w-4 h-4 text-amber-500" /> Data gaps & additional instrumentation (R1)</span>}
-        subtitle="What the existing network cannot measure for the proposed use cases"
-        action={<button onClick={() => askWm('Explain the instrumentation gaps in the station network and which additions matter most for TWL and journey safety.')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
+      <Card title={FEATURES.newSensors ? <span className="flex items-center gap-2"><TriangleAlert className="w-4 h-4 text-amber-500" /> Data gaps & additional instrumentation (R1)</span> : 'Data path and notes'}
+        subtitle={FEATURES.newSensors ? 'What the existing network cannot measure for the proposed use cases' : 'How the platform works with the stations as reported by ADNOC'}
+        action={FEATURES.ai && <button onClick={() => askWm('Explain the instrumentation gaps in the station network and which additions matter most for TWL and journey safety.')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {GAPS.map(g => (
+          {(FEATURES.newSensors ? GAPS : NOTES).map(g => (
             <div key={g.gap} className="rounded-2xl bg-slate-50 p-4">
               <div className="flex items-start justify-between gap-2"><p className="text-[13px] font-bold text-gray-900">{g.gap}</p><span className="text-[10px] font-bold text-gray-400 shrink-0">{g.req}</span></div>
               <p className="text-[11.5px] text-gray-500 mt-1.5">{g.impact}</p>

@@ -4,7 +4,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, Refere
 import { Sparkles, Flame, Info, Lightbulb } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWm } from '@/lib/wm/context'
-import { STATIONS, beaconDrive, type TwlZone } from '@/lib/wm/config'
+import { FEATURES, STATIONS, beaconDrive, type TwlZone } from '@/lib/wm/config'
 import { Card, ZonePill } from '@/components/wm/ui'
 import { askWm } from '@/components/wm/ai-dock'
 
@@ -79,7 +79,7 @@ export default function TwlPage() {
         </Card>
 
         <Card className="xl:col-span-7" title="Station heat-stress detail" subtitle="Tg est. = globe temperature estimated (no black-globe sensor installed)"
-          action={<button onClick={() => askWm('Which stations need heat-stress controls right now, and what exactly should supervisors do at each?')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
+          action={FEATURES.ai && <button onClick={() => askWm('Which stations need heat-stress controls right now, and what exactly should supervisors do at each?')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
           <div className="overflow-x-auto">
             <table className="w-full text-[12px] min-w-[640px]">
               <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2">Station</th><th>Ta</th><th>RH</th><th>Twb</th><th>Tg</th><th>Wind</th><th>TWL</th><th>Zone</th><th>Work / rest</th></tr></thead>
@@ -98,7 +98,7 @@ export default function TwlPage() {
         </Card>
       </div>
 
-      <Card title={<span className="flex items-center gap-2"><Lightbulb className="w-4 h-4 text-amber-500" /> Field TWL beacons (R2)</span>}
+      {FEATURES.beacons && <Card title={<span className="flex items-center gap-2"><Lightbulb className="w-4 h-4 text-amber-500" /> Field TWL beacons (R2)</span>}
         subtitle="One Ex-rated LED beacon per station shows the TWL zone to people in the field. The colour follows the zone automatically; withdrawal flashes red. If a station's data is lost, its beacon flashes white.">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 gap-2.5">
           {s.stations.map(x => {
@@ -115,21 +115,21 @@ export default function TwlPage() {
             )
           })}
         </div>
-      </Card>
+      </Card>}
 
-      <Card tone="mint" title="TWL calculation & alerting logic (D5)">
+      <Card tone="mint" title="TWL calculation & alerting logic">
         <div className="grid md:grid-cols-3 gap-5 text-[12px] text-gray-600 leading-relaxed">
           <div>
             <p className="font-bold text-gray-900 mb-1">Inputs</p>
-            <p>Dry bulb, humidity and wind from each station; wet bulb derived; black-globe temperature measured where installed, otherwise <b>estimated</b> from modelled solar radiation (reduced by dust) and wind, as no station measures solar radiation today; barometric pressure from both station types.</p>
+            <p>Dry bulb, humidity and wind from each station; wet bulb derived; all read from the DCS. No station measures black-globe temperature or solar radiation, so globe temperature is <b>estimated</b> from air temperature, wind and the solar radiation calculated for the site and time of day; barometric pressure from both station types.</p>
           </div>
           <div>
             <p className="font-bold text-gray-900 mb-1">Model</p>
-            <p>Heat-balance model in the spirit of Brake &amp; Bates (2002): maximum sustainable metabolic rate (W/m²) given convective, radiative and evaporative heat exchange for acclimatised, hydrated workers in light work clothing. Final implementation follows the customer-approved TWL procedure and is validated against measured globe data.</p>
+            <p>Heat-balance model in the spirit of Brake &amp; Bates (2002): maximum sustainable metabolic rate (W/m²) given convective, radiative and evaporative heat exchange for acclimatised, hydrated workers in light work clothing. Final implementation follows the customer-approved TWL procedure and is checked against ADNOC&apos;s current TWL readings.</p>
           </div>
           <div>
             <p className="font-bold text-gray-900 mb-1">Alerting</p>
-            <p>Zone changes raise alerts per station and set the station&apos;s field beacon: <b>Buffer</b> → supervisor alert + PAGA advisory; <b>Withdrawal</b> → critical alert, PAGA (EN/HI/AR) and access restriction. PAGA and access actions need operator approval unless the HSE-approved cause-and-effect sets the row to automatic. Persistence and hysteresis limits, agreed with HSE during configuration, prevent flapping; offline stations are excluded and flagged.</p>
+            <p>Zone changes raise alerts per station{FEATURES.beacons ? <> and set the station&apos;s field beacon</> : null}: <b>Buffer</b> → supervisor alert + PAGA advisory; <b>Withdrawal</b> → critical alert, PAGA (EN/HI/AR) and access restriction through EBI (Red Zone boom barrier at the main plant). PAGA and access actions need operator approval unless the HSE-approved cause-and-effect sets the row to automatic. Persistence and hysteresis limits, agreed with HSE during configuration, prevent flapping; offline stations are excluded and flagged.</p>
           </div>
         </div>
       </Card>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { CameraStatus } from '@/lib/wm/snapshot'
 import { formatVis } from '@/lib/wm/physics'
-import { demoClip } from '@/lib/wm/config'
+import { demoClip, FEATURES } from '@/lib/wm/config'
 import { DecisionPill } from './ui'
 
 type Kind = 'hls' | 'youtube' | 'vimeo' | 'video' | 'iframe' | 'sim'
@@ -249,10 +249,12 @@ export function CameraFeed({ cam, url, time, night, className, large = false, mi
           </p>
           {!mini && <p className="text-[9px] text-white/70 font-mono">{time.replace('T', ' ')} GST · {cam.facing}</p>}
         </div>
-        <DecisionPill d={cam.decision} />
+        {FEATURES.journeys && <DecisionPill d={cam.decision} />}
       </div>
       <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent">
-        <p className="text-white text-[11px]"><span className="text-white/60">Visibility</span> <b className={large ? 'text-lg' : ''}>{formatVis(cam.visM)}</b></p>
+        {FEATURES.journeys
+          ? <p className="text-white text-[11px]"><span className="text-white/60">Visibility</span> <b className={large ? 'text-lg' : ''}>{formatVis(cam.visM)}</b></p>
+          : <p className="text-white/70 text-[10px] font-semibold">Honeywell DVM</p>}
         {!mini && <span className="text-[8.5px] font-bold tracking-wider text-white/80 bg-black/40 px-1.5 py-0.5 rounded">LIVE</span>}
       </div>
     </div>

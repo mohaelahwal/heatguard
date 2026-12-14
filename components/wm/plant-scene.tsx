@@ -14,7 +14,7 @@ import { Html, OrbitControls, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import type { Decision, Snapshot } from '@/lib/wm/snapshot'
-import { CAMERAS, DEFAULT_ZONE_CONTROLS, MUSTER_POINTS, ROAD_NETWORK, ROUTES, smoothPath } from '@/lib/wm/config'
+import { CAMERAS, DEFAULT_ZONE_CONTROLS, FEATURES, MUSTER_POINTS, ROAD_NETWORK, ROUTES, smoothPath } from '@/lib/wm/config'
 import { formatVis } from '@/lib/wm/physics'
 import { STORM } from '@/lib/wm/storm'
 
@@ -859,6 +859,7 @@ function RoutesAndGates({ snap, night }: { snap: Snapshot; night: boolean }) {
   const roads = useRoads()
   const decisions = useMemo(() => Object.fromEntries(snap.routes.map(r => [r.id, r.decision])) as Record<string, Decision>, [snap.routes])
   const paths = useMemo(() => Object.fromEntries(Object.keys(FLEETS).map(id => [id, trafficPath(id)])), [])
+  const redZoneHeld = snap.alerts.some(a => a.access?.target === 'Red Zone boom barrier')
   const labels = useMemo(() => ROUTES.map(r => {
     const trunk = roads.find(x => x.id === `${r.id}-0`)!.pts
     return { id: r.id, at: r.id === 'CMP' ? trunk[Math.floor(trunk.length * 0.45)] : routeLabelPoint(trunk, r.id === 'MAR' ? 205 : 250) }
@@ -867,14 +868,22 @@ function RoutesAndGates({ snap, night }: { snap: Snapshot; night: boolean }) {
   return (
     <group>
       <Roads roads={roads} decisions={decisions} />
-      <Gate at={v3(0, -FZ)} out={v3(0, -1)} label="MAIN GATE" decision={decisions.MAR} main />
-      <Gate at={v3(FX, 0)} out={v3(1, 0)} label="CAMP GATE" decision={decisions.CMP} />
-      <Gate at={v3(0, FZ)} out={v3(0, 1)} label="SOUTH GATE · TRUCKS" decision={decisions.WPS} />
-      <Gate at={v3(-FX, 0)} out={v3(-1, 0)} label="WEST GATE" decision={decisions.WPW} />
+      {FEATURES.journeys ? (<>
+        <Gate at={v3(0, -FZ)} out={v3(0, -1)} label="MAIN GATE" decision={decisions.MAR} main />
+        <Gate at={v3(FX, 0)} out={v3(1, 0)} label="CAMP GATE" decision={decisions.CMP} />
+        <Gate at={v3(0, FZ)} out={v3(0, 1)} label="SOUTH GATE · TRUCKS" decision={decisions.WPS} />
+        <Gate at={v3(-FX, 0)} out={v3(-1, 0)} label="WEST GATE" decision={decisions.WPW} />
+      </>) : (<>
+        {/* the Red Zone boom barrier is on EBI today; the other gates can be added later */}
+        <Gate at={v3(0, -FZ)} out={v3(0, -1)} label="RED ZONE BOOM BARRIER" decision={redZoneHeld ? 'stop' : 'go'} main />
+        <Gate at={v3(FX, 0)} out={v3(1, 0)} label="SECURITY GATE 2" decision="go" />
+        <Gate at={v3(0, FZ)} out={v3(0, 1)} label="SULPHUR GATE" decision="go" />
+        <Gate at={v3(-FX, 0)} out={v3(-1, 0)} label="SECURITY GATE 1" decision="go" />
+      </>)}
       {Object.entries(FLEETS).map(([id, fleet]) => (
         <Traffic key={id} pts={paths[id]} decision={decisions[id] ?? 'go'} fleet={fleet} night={night} />
       ))}
-      {labels.map(l => {
+      {FEATURES.journeys && labels.map(l => {
         const r = snap.routes.find(x => x.id === l.id)!
         return (
           <group key={l.id} position={l.at}>
@@ -1028,7 +1037,7 @@ function WellPad({ s }: { s: Snapshot['stations'][number] }) {
         <HVessel pos={[6, 0, -6]} len={5} r={1.2} />
         <Block pos={[-6, 0, -7]} size={[5, 3, 4]} color={C.terracotta} />
       </group>
-      <StationMast s={s} at={at.clone().add(new THREE.Vector3(-8, 0, 3))} label={`${dist.toFixed(0)} km · ${formatVis(s.visM)}`} />
+      <StationMast s={s} at={at.clone().add(new THREE.Vector3(-8, 0, 3))} label={s.stale ? `${dist.toFixed(0)} km · offline` : FEATURES.dustStorm ? `${dist.toFixed(0)} km · ${formatVis(s.visM)}` : `${dist.toFixed(0)} km · ${s.twl} W/m²`} />
     </group>
   )
 }
