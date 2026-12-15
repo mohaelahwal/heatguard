@@ -2,30 +2,33 @@
 
 import { ArrowDown, ShieldCheck, Server, Cpu, Radio, Network, MonitorSmartphone, Lock, CloudOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { INTEGRATIONS } from '@/lib/wm/config'
+import { integrationsFor } from '@/lib/wm/config'
+import { useWm } from '@/lib/wm/context'
 import { Card } from '@/components/wm/ui'
 
 const LAYERS = [
-  { icon: Radio, name: 'Field (existing)', items: ['Vaisala stations, main gas plant (Modbus TCP to the DCS)', 'Muir Matheson stations, well pads (analogue to the DCS)', 'Red Zone boom barrier', 'Outdoor cameras on Honeywell DVM'] },
-  { icon: Server, name: 'Plant systems', items: ['DCS Honeywell Experion R530 (Modbus TCP)', 'PAGA Tyco ACE 100', 'Access control Honeywell EBI R600 (BACnet / Modbus)', 'Honeywell DVM', 'Interface cabinet on plant UPS'] },
+  { icon: Radio, name: 'Field (existing)', items: ['4 Vaisala stations, main gas plant', '9 Muir Matheson stations, well pads (analogue, directly to the DCS)', 'Red Zone boom barrier', 'Outdoor cameras on Honeywell DVM'] },
+  { icon: Server, name: 'Plant systems', items: ['Dedicated WMS system, main plant (Modbus to the DCS)', 'DCS Honeywell Experion R530 (Modbus TCP)', 'PAGA Tyco ACE 100', 'Access control Honeywell EBI R600 (BACnet / Modbus)', 'Honeywell DVM', 'Interface cabinet on plant UPS'] },
   { icon: Network, name: 'Network', items: ['Plant fibre', 'OT network zone agreed with ADNOC', 'Data diode: no external route', 'No remote access'] },
-  { icon: Cpu, name: 'Heatguard platform', items: ['On an existing ADNOC virtual platform', 'Station values read from the DCS', 'TWL calculation & thresholds', 'Cause & effect: approval or automatic', 'On-site data history (no plant historian)', 'Alert engine & audit trail'] },
-  { icon: MonitorSmartphone, name: 'User interface', items: ['Command center with Digital Twin', 'Role-based views', 'Reports & handover', 'DCS displays (if approved)'] },
+  { icon: Cpu, name: 'Heatguard platform', items: ['On an existing ADNOC virtual platform', 'Station values read from the DCS', 'TWL calculation & thresholds', 'Cause & effect: approval or automatic', 'On-site data history (no plant historian)', 'Alert engine & audit trail', 'AI assistant on site (option O-2)'] },
+  { icon: MonitorSmartphone, name: 'User interface', items: ['Command center', 'Plant Digital Twin (option O-1)', 'Role-based views', 'Reports & handover', 'DCS displays (if approved)'] },
 ]
 
 /** connector status shown per interface */
 const HEALTH: Record<string, number> = {
-  'Main-plant weather stations': 42, 'Well-pad weather stations': 120, 'PAGA': 18, 'CCTV': 260,
+  'Main-plant weather stations (4)': 42, 'Well-pad weather stations (9)': 120, 'PAGA': 18, 'CCTV (option O-3)': 260,
 }
 
 const EXTERNAL = [
-  ['Station data', 'Read from the DCS inside the plant network (ADNOC preference). Nothing is connected at the station loggers.'],
+  ['Station data', 'Read from the DCS inside the plant network (ADNOC preference). Nothing is connected at the stations, their loggers or the main-plant WMS system.'],
   ['Outside information', 'There is no external route (data diode). Any outside information, such as weather forecasts or official warnings, can be added only through a method ADNOC accepts under its cybersecurity specifications.'],
-  ['Software updates and support', 'Remote access is not allowed. Offline update packages are installed on site by Heatguard under ADNOC change management.'],
+  ['Software updates and support', 'Remote access is not allowed (Q17, confirmed by ADNOC). Offline update packages are installed on site by Heatguard under ADNOC change management; faults are diagnosed with the control room by phone and fixed on site.'],
+  ['AI assistant (option O-2)', 'Runs on site, on the ADNOC virtual platform, with no cloud service and no internet connection. It reads the same data as the operators and never sends PAGA or access actions itself.'],
   ['Hosting', 'No vendor server: the Heatguard software runs on an existing ADNOC virtual platform, in a room with rack space, network ports and UPS power.'],
 ]
 
 export default function IntegrationsPage() {
+  const { features } = useWm()
   return (
     <div className="space-y-5">
       <Card title="Solution architecture" subtitle="Built on the existing systems reported by ADNOC · everything runs on-premises inside the OT boundary">
@@ -62,11 +65,11 @@ export default function IntegrationsPage() {
         </div>
       </Card>
 
-      <Card tone="mint" title="Integration matrix" subtitle="Systems, interfaces and protocols as reported by ADNOC · Ref. = questionnaire question">
+      <Card tone="mint" title="Integration matrix" subtitle="Systems, interfaces and protocols as reported by ADNOC · Ref. = questionnaire question (Q) or ADNOC clarification (C)">
         <div className="overflow-x-auto">
           <table className="w-full text-[12px] min-w-[900px]">
             <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2">System</th><th>Product</th><th>Interface / protocol</th><th>Dir.</th><th>Data</th><th>Ref.</th><th>Status</th><th>Connector</th></tr></thead>
-            <tbody>{INTEGRATIONS.map(x => {
+            <tbody>{integrationsFor(features).map(x => {
               const lat = HEALTH[x.system]
               return (
                 <tr key={x.system} className="border-t border-slate-100">
@@ -83,10 +86,10 @@ export default function IntegrationsPage() {
 
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-5">
         {[
-          ['Station data', 'All station data is read from the control system, as ADNOC prefers. Main plant: the Vaisala stations (QML201) send Modbus TCP over the plant fibre to the DCS. Well pads: the Muir Matheson stations (CR1000) are wired analogue to the DCS. Heatguard reads both from Experion R530 over Modbus TCP.'],
+          ['Station data', 'All 13 stations are read from the control system, as ADNOC prefers. Main plant: the 4 Vaisala stations (QML201) report to a dedicated WMS system, which passes the values to the DCS over Modbus. Well pads: the 9 Muir Matheson stations (CR1000) are wired analogue directly to the DCS. Heatguard reads both from Experion R530 over Modbus TCP.'],
           ['DCS & data history', 'Read the weather points and, if ADNOC approves, write TWL zone and alarm summaries to Experion R530 over a Modbus TCP register map. There is no plant historian, so Heatguard keeps its own on-site history. Tag list and register map to be confirmed.'],
           ['PAGA', 'Pre-recorded EN/HI/AR messages per zone on the Tyco ACE 100, triggered by dry contacts or a network interface (to be confirmed). Each cause-and-effect row runs with operator approval or, once HSE approves the C&E, automatically. Every broadcast is logged.'],
-          ['Access control', 'Red Zone boom barrier and entry restrictions sent to EBI R600 over BACnet or Modbus. Security Gates 1, 2 and the Sulphur gate can be added when they are connected to EBI. Automatic actions only under the HSE-approved C&E; the operator can release at any time.'],
+          ['Access control', 'Red Zone boom barrier and entry restrictions sent to EBI R600 over BACnet or Modbus. Security Gates 1, 2 and the Sulphur gate can be added when they are connected to EBI (option O-4). Automatic actions only under the HSE-approved C&E; the operator can release at any time.'],
         ].map(([t, d]) => (
           <Card key={t} title={<span className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[#00A847]" />{t}</span>}><p className="text-[12px] text-gray-600 leading-relaxed">{d}</p></Card>
         ))}

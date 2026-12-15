@@ -4,41 +4,43 @@ import dynamic from 'next/dynamic'
 import { Check, Minus, Wifi, WifiOff, TriangleAlert, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWm } from '@/lib/wm/context'
-import { FEATURES, SENSOR_LABEL, STATIONS, type SensorKey } from '@/lib/wm/config'
+import { SENSOR_LABEL, STATIONS, type SensorKey } from '@/lib/wm/config'
 import { compass, formatVis } from '@/lib/wm/physics'
-import { Card, ZonePill } from '@/components/wm/ui'
+import { AdditionalTag, Card, ZonePill } from '@/components/wm/ui'
 import { askWm } from '@/components/wm/ai-dock'
 
 const RegionMap = dynamic(() => import('@/components/wm/region-map'), { ssr: false })
 
-const SENSORS: SensorKey[] = FEATURES.newSensors ? ['ta', 'rh', 'wind', 'pressure', 'solar', 'globe', 'visibility', 'dust'] : ['ta', 'rh', 'wind', 'pressure']
+const ALL_SENSORS: SensorKey[] = ['ta', 'rh', 'wind', 'pressure', 'solar', 'globe', 'visibility', 'dust']
+const INSTALLED_SENSORS: SensorKey[] = ['ta', 'rh', 'wind', 'pressure']
 
-/* installed sensors as reported by ADNOC (questionnaire Q2) */
+/* installed stations and sensors as reported by ADNOC (Q1–Q4, clarifications C-1 and C-2) */
 const INSTALLED = [
-  { type: 'Vaisala · main gas plant (PKG 2, 3 and 4)', logger: 'QML201 logger · NM10 · Modbus TCP over fibre', items: [['Temperature', 'HMT333'], ['Relative humidity', 'HMT337'], ['Barometric pressure', 'PMT16A'], ['Wind speed & direction', 'WMT703']] },
-  { type: 'Muir Matheson · well pads (PKG 01)', logger: 'CR1000 logger · analogue signals to the DCS', items: [['Temperature & humidity', 'CSI HygroVUE10'], ['Barometric pressure', 'CSI BaroVUE10'], ['Wind speed & direction', 'Windsonic60 (ultrasonic)']] },
+  { type: '4 × Vaisala · main gas plant (PKG 2, 3 and 4)', logger: 'QML201 logger → dedicated WMS system (NM10) → Modbus → DCS', items: [['Temperature', 'HMT333'], ['Relative humidity', 'HMT337'], ['Barometric pressure', 'PMT16A'], ['Wind speed & direction', 'WMT703']] },
+  { type: '9 × Muir Matheson · well pads (PKG 01)', logger: 'CR1000 logger → analogue signals, directly to the DCS', items: [['Temperature & humidity', 'CSI HygroVUE10'], ['Barometric pressure', 'CSI BaroVUE10'], ['Wind speed & direction', 'Windsonic60 (ultrasonic)']] },
 ]
 
 /* how the platform handles the site as reported (questionnaire answers) */
 const NOTES = [
-  { gap: 'Station data from the control system', impact: 'ADNOC prefers the new system to collect station data from the DCS.', fix: 'All values read from Honeywell Experion R530 over Modbus TCP; nothing connected at the station loggers', req: 'Q6, Q7' },
+  { gap: 'Two paths into the DCS', impact: 'Main plant: 4 Vaisala stations report to a dedicated WMS system, which passes the values to the DCS over Modbus. Well pads: 9 Muir Matheson stations are wired analogue directly to the DCS.', fix: 'Both paths end in Experion R530; data age is checked per path', req: 'Q4 · C-1 · C-2' },
+  { gap: 'Station data from the control system', impact: 'ADNOC prefers the new system to collect station data from the DCS.', fix: 'All 13 stations read from Honeywell Experion R530 over Modbus TCP; nothing connected at the stations, loggers or WMS', req: 'Q6, Q7' },
   { gap: 'No plant historian, no historical weather data', impact: 'There is no past site data to start from.', fix: 'Heatguard keeps its own history of readings, TWL, alarms and actions from commissioning', req: 'Q9, Q10' },
   { gap: 'No black-globe or solar radiation sensor', impact: 'TWL needs radiant heat, which no station measures.', fix: 'Globe temperature estimated from air temperature, wind and the calculated sun position; shown as estimated', req: 'Q2' },
 ]
 
 const GAPS = [
-  { gap: 'No black-globe temperature or solar radiation at any station', impact: 'TWL uses an estimated globe temperature (from modelled solar radiation, dust and wind) — conservative but not measured.', fix: '13 × Zone 1 black-globe sensors (one per station), wired to the station logger or a DCS input', req: 'R1 · R2' },
-  { gap: 'No visibility / fog sensors', impact: 'Journey decisions rely on modelled visibility and CCTV checks.', fix: '6 × Zone 1 forward-scatter visibility sensors (one per journey route + one at the main plant), read through the DCS', req: 'R1 · §4' },
-  { gap: 'No dust / PM10 measurement', impact: 'Dust exposure and storm arrival use model data.', fix: 'Optional optical PM10 monitor for exposure and PPE decisions', req: 'R1' },
-  { gap: 'No plant historian, no historical weather data', impact: 'Forecast models cannot be trained on past site data from day one.', fix: 'On-site time-series store from commissioning; nowcasting first, trained forecasts as data builds up', req: 'R3 · R6' },
-  { gap: 'Station data only through the DCS', impact: 'Values arrive at the DCS scan rate; tag list and Modbus register map are needed.', fix: 'Read all station values from Experion R530 over Modbus TCP (ADNOC preference); no connection at the loggers', req: 'R1 · R6' },
-  { gap: 'No local TWL indication in the field', impact: 'Workers rely on radio and PAGA to know the current zone.', fix: '13 × Zone 1 Ex LED TWL beacons, one per station, driven automatically by the zone', req: 'R2' },
-  { gap: 'No rain gauge', impact: 'Heavy rain on site is confirmed only by NCM warnings and CCTV.', fix: 'Optional tipping-bucket rain gauge at one main-plant station', req: 'R1 · R3' },
+  { gap: 'No black-globe temperature or solar radiation at any station', impact: 'TWL uses an estimated globe temperature (from modelled solar radiation, dust and wind) — conservative but not measured.', fix: '13 × Zone 1 black-globe sensors (one per station), wired to the station logger or a DCS input', req: 'Additional' },
+  { gap: 'No visibility / fog sensors', impact: 'Journey decisions rely on modelled visibility and CCTV checks.', fix: '6 × Zone 1 forward-scatter visibility sensors (one per journey route + one at the main plant), read through the DCS', req: 'Additional' },
+  { gap: 'No dust / PM10 measurement', impact: 'Dust exposure and storm arrival use model data.', fix: 'Optional optical PM10 monitor for exposure and PPE decisions', req: 'Additional' },
+  { gap: 'No plant historian, no historical weather data', impact: 'Forecast models cannot be trained on past site data from day one.', fix: 'On-site time-series store from commissioning; nowcasting first, trained forecasts as data builds up', req: 'Additional' },
+  { gap: 'No local TWL indication in the field', impact: 'Workers rely on radio and PAGA to know the current zone.', fix: '13 × Zone 1 Ex LED TWL beacons, one per station, driven automatically by the zone', req: 'Additional' },
+  { gap: 'No rain gauge', impact: 'Heavy rain on site is confirmed only by NCM warnings and CCTV.', fix: 'Optional tipping-bucket rain gauge at one main-plant station', req: 'Additional' },
 ]
 
 export default function StationsPage() {
-  const { snapshot: s, settings } = useWm()
+  const { snapshot: s, settings, features } = useWm()
   if (!s) return null
+  const SENSORS = features.newSensors ? ALL_SENSORS : INSTALLED_SENSORS
   const coverage = SENSORS.map(k => ({ k, n: STATIONS.filter(st => st.sensors.includes(k)).length }))
 
   return (
@@ -49,11 +51,11 @@ export default function StationsPage() {
             <RegionMap snap={s} intro={false} introKey={0} onIntroDone={() => {}} interactive focus="site" />
             <div className="absolute left-3 top-3 rounded-xl bg-[#0C2A1F]/80 text-white px-3 py-2 text-[11px]">
               <p className="font-bold">Station network</p>
-              <p className="text-white/60">Vaisala (main plant) · Muir Matheson (well pads) · all read from the DCS</p>
+              <p className="text-white/60">4 Vaisala (main plant) · 9 Muir Matheson (well pads) · all read from the DCS</p>
             </div>
           </div>
         </Card>
-{FEATURES.newSensors ? (
+{features.newSensors ? (
         <Card tone="mint" className="xl:col-span-5" title="Sensor coverage" subtitle="How many of the 13 stations measure each parameter">
           <div className="space-y-2">
             {coverage.map(c => (
@@ -86,10 +88,10 @@ export default function StationsPage() {
 
       <Card title="Live station readings" subtitle="Selected time on the timeline · decisions exclude offline stations">
         <div className="overflow-x-auto -mx-1">
-          <table className={cn('w-full text-[12px]', FEATURES.dustStorm ? 'min-w-[1100px]' : 'min-w-[860px]')}>
+          <table className={cn('w-full text-[12px]', features.dustStorm ? 'min-w-[1100px]' : 'min-w-[860px]')}>
             <thead>
               <tr className="text-left text-[10px] uppercase text-gray-400">
-                <th className="py-2 px-1">Station</th><th>Model / comms</th><th>Status</th><th>Ta</th><th>RH</th><th>Wind</th>{FEATURES.dustStorm && <><th>Visibility</th><th>Dust</th></>}<th>Pressure</th><th>TWL</th>
+                <th className="py-2 px-1">Station</th><th>Model / comms</th><th>Status</th><th>Ta</th><th>RH</th><th>Wind</th>{features.dustStorm && <><th>Visibility</th><th>Dust</th></>}<th>Pressure</th><th>TWL</th>
                 {SENSORS.map(k => <th key={k} className="text-center px-1">{SENSOR_LABEL[k].split(' ')[0]}</th>)}
               </tr>
             </thead>
@@ -103,7 +105,7 @@ export default function StationsPage() {
                     : <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><Wifi className="w-3.5 h-3.5" />{st.lastSeenMin} min</span>}</td>
                   <td>{st.ta}°C</td><td>{st.rh}%</td>
                   <td>{st.windKmh} <span className="text-gray-400">/{st.gustKmh}</span> {compass(st.windDir)}</td>
-                  {FEATURES.dustStorm && <>
+                  {features.dustStorm && <>
                   <td><span className={cn('inline-block px-2 py-0.5 rounded-lg text-[11.5px] font-semibold',
                     st.visM < settings.thresholds.visStop ? 'bg-red-50 text-red-700' : st.visM < settings.thresholds.visGo ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')}>{formatVis(st.visM)}</span></td>
                   <td><span className={cn('inline-block px-2 py-0.5 rounded-lg text-[11.5px] font-semibold',
@@ -119,11 +121,11 @@ export default function StationsPage() {
         </div>
       </Card>
 
-      <Card title={FEATURES.newSensors ? <span className="flex items-center gap-2"><TriangleAlert className="w-4 h-4 text-amber-500" /> Data gaps & additional instrumentation (R1)</span> : 'Data path and notes'}
-        subtitle={FEATURES.newSensors ? 'What the existing network cannot measure for the proposed use cases' : 'How the platform works with the stations as reported by ADNOC'}
-        action={FEATURES.ai && <button onClick={() => askWm('Explain the instrumentation gaps in the station network and which additions matter most for TWL and journey safety.')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {(FEATURES.newSensors ? GAPS : NOTES).map(g => (
+      <Card title={features.newSensors ? <span className="flex items-center gap-2"><TriangleAlert className="w-4 h-4 text-amber-500" /> Data gaps & additional instrumentation <AdditionalTag /></span> : 'Data path and notes'}
+        subtitle={features.newSensors ? 'What the existing network cannot measure for the proposed use cases' : 'How the platform works with the stations as reported by ADNOC'}
+        action={features.ai && <button onClick={() => askWm('Explain the instrumentation gaps in the station network and which additions matter most for TWL and journey safety.')} className="text-[12px] font-semibold text-[#00A847] flex items-center gap-1"><Sparkles className="w-3.5 h-3.5" /> Ask AI</button>}>
+        <div className={cn('grid md:grid-cols-2 gap-3', features.newSensors ? 'xl:grid-cols-3' : 'xl:grid-cols-4')}>
+          {(features.newSensors ? GAPS : NOTES).map(g => (
             <div key={g.gap} className="rounded-2xl bg-slate-50 p-4">
               <div className="flex items-start justify-between gap-2"><p className="text-[13px] font-bold text-gray-900">{g.gap}</p><span className="text-[10px] font-bold text-gray-400 shrink-0">{g.req}</span></div>
               <p className="text-[11.5px] text-gray-500 mt-1.5">{g.impact}</p>

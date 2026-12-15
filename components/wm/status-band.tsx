@@ -2,7 +2,7 @@
 
 import { Eye, CloudFog, Wind, Thermometer, Route, Siren, Droplets, Gauge, RadioTower } from 'lucide-react'
 import { useWm } from '@/lib/wm/context'
-import { DEFAULT_ZONE_CONTROLS, FEATURES } from '@/lib/wm/config'
+import { DEFAULT_ZONE_CONTROLS } from '@/lib/wm/config'
 import { compass, formatVis } from '@/lib/wm/physics'
 import { DECISION_STYLE, timeLabel } from './ui'
 
@@ -18,7 +18,7 @@ function Metric({ icon: Icon, label, value, sub, color }: { icon: React.ElementT
 
 /** site status at the selected time — shown on every page so the key numbers are always in view */
 export function StatusBand() {
-  const { snapshot: s, settings } = useWm()
+  const { snapshot: s, settings, features } = useWm()
   if (!s) return null
   const t = settings.thresholds
   const visD = s.plant.minVisM < t.visStop ? 'stop' : s.plant.minVisM < t.visGo ? 'caution' : 'go'
@@ -35,7 +35,7 @@ export function StatusBand() {
         <p className="text-[10px] text-white/45">{s.plant.online}/{s.plant.total} stations reporting</p>
       </div>
       <div className="relative grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
-        {FEATURES.journeys ? (<>
+        {features.journeys ? (<>
           <Metric icon={Eye} label="Min visibility" value={formatVis(s.plant.minVisM)} color={DECISION_STYLE[visD].hex} sub={`STOP < ${t.visStop} m · GO ≥ ${t.visGo} m`} />
           <Metric icon={Route} label="Journeys" value={
           <span className="flex items-center gap-2 text-[15px]">

@@ -2,9 +2,9 @@
 
 import { Pause, Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { DEFAULT_ZONE_CONTROLS, FEATURES, type TwlZone } from '@/lib/wm/config'
+import { DEFAULT_ZONE_CONTROLS, OPTIONS, type Features, type OptionKey, type TwlZone } from '@/lib/wm/config'
 import type { Decision, Severity } from '@/lib/wm/snapshot'
-import { useWm, MODE_LABEL, MODES } from '@/lib/wm/context'
+import { useWm, MODE_LABEL } from '@/lib/wm/context'
 import type { Mode } from '@/lib/wm/snapshot'
 
 export const BRAND = '#00D15A'
@@ -17,9 +17,34 @@ export const DECISION_STYLE: Record<Decision, { label: string; pill: string; dot
 }
 
 /** legend for the timeline strip: journey decision, or the worst TWL zone when journeys are out of scope */
-export const STRIP_LABEL: Record<Decision, string> = FEATURES.journeys
-  ? { go: 'GO', caution: 'CAUTION', stop: 'STOP' }
-  : { go: 'Unrestricted / Acclim.', caution: 'Buffer', stop: 'Withdrawal' }
+export function stripLabel(f: Features): Record<Decision, string> {
+  return f.journeys
+    ? { go: 'GO', caution: 'CAUTION', stop: 'STOP' }
+    : { go: 'Unrestricted / Acclim.', caution: 'Buffer', stop: 'Withdrawal' }
+}
+
+/** small tag for an optional item (priced separately): "Option O-1 · 10 days" */
+export function OptionTag({ k, dark = false, short = false, className }: { k: OptionKey; dark?: boolean; short?: boolean; className?: string }) {
+  const o = OPTIONS[k]
+  return (
+    <span title={`${o.name}: optional item ${o.code}, ${o.days} days`}
+      className={cn('inline-flex items-center shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide whitespace-nowrap',
+        dark ? 'bg-amber-400/20 text-amber-300' : 'bg-amber-100 text-amber-800', className)}>
+      {short ? 'Option' : `Option ${o.code}`}
+    </span>
+  )
+}
+
+/** small tag for a module outside the proposed scope (full platform only) */
+export function AdditionalTag({ dark = false, className }: { dark?: boolean; className?: string }) {
+  return (
+    <span title="Additional module: not in the proposed scope"
+      className={cn('inline-flex items-center shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide whitespace-nowrap',
+        dark ? 'bg-sky-400/20 text-sky-300' : 'bg-sky-100 text-sky-800', className)}>
+      Additional
+    </span>
+  )
+}
 
 export const SEVERITY_STYLE: Record<Severity, { pill: string; bar: string }> = {
   critical: { pill: 'bg-red-50 text-red-700 ring-red-200',       bar: 'bg-red-500' },
@@ -95,13 +120,13 @@ export function timeLabel(t: string): string {
 }
 
 export function ModeSwitch({ dark = false }: { dark?: boolean }) {
-  const { mode, setMode } = useWm()
+  const { mode, setMode, modes } = useWm()
   const all: { id: Mode; label: string }[] = [
     { id: 'live', label: 'Live' },
     { id: 'storm', label: 'Dust storm' },
     { id: 'heat', label: 'Heatwave' },
   ]
-  const opts = all.filter(o => MODES.includes(o.id))
+  const opts = all.filter(o => modes.includes(o.id))
   return (
     <div className={cn('inline-flex p-0.5 rounded-xl text-[11px] font-semibold', dark ? 'bg-white/10' : 'bg-slate-100')} role="tablist" aria-label="Data mode">
       {opts.map(o => (
@@ -158,7 +183,7 @@ export function DaySelector({ dark = false }: { dark?: boolean }) {
 }
 
 export function Timeline({ dark = false, compact = false }: { dark?: boolean; compact?: boolean }) {
-  const { hour, setHour, playing, setPlaying, snapshot, mode, strip, nowHour } = useWm()
+  const { hour, setHour, playing, setPlaying, snapshot, mode, strip, nowHour, features } = useWm()
   const rel = mode === 'live' ? hour - nowHour : null
   const days = useDays()
   const day = days.find(d => hour >= d.from && hour <= d.to) ?? { from: 0, to: Math.max(0, strip.length - 1) }
@@ -174,7 +199,7 @@ export function Timeline({ dark = false, compact = false }: { dark?: boolean; co
           {!compact && (
             <div className="flex h-2 gap-[1px] mb-1 rounded overflow-hidden" aria-hidden>
               {strip.slice(day.from, day.to + 1).map((s, j) => (
-                <span key={j} className="flex-1" title={`${timeLabel(s.snap.time)} · ${FEATURES.journeys ? 'journeys' : 'worst TWL'} ${STRIP_LABEL[s.decision]}`}
+                <span key={j} className="flex-1" title={`${timeLabel(s.snap.time)} · ${features.journeys ? 'journeys' : 'worst TWL'} ${stripLabel(features)[s.decision]}`}
                   style={{ background: DECISION_STYLE[s.decision].hex, opacity: day.from + j === hour ? 1 : 0.5 }} />
               ))}
             </div>

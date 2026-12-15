@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, FEATURES, causeEffectFor, type CauseEffect, type Thresholds, type TwlZone, type ZoneControl } from './config'
+import { DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS, EDITION_BASE, EDITION_FEATURES, causeEffectFor, type CauseEffect, type Edition, type Features, type Thresholds, type TwlZone, type ZoneControl } from './config'
 import { computeSnapshot, ncmAlert, sortAlerts, type Decision, type Mode, type NcmWarning, type Snapshot } from './snapshot'
 import { fetchBaseForecast, heatwaveBase, nowIndex, syntheticBase, type BaseHour } from './weather'
 
@@ -40,6 +40,14 @@ export function actionModeFor(a: Automation, alertId: string): { ce?: CauseEffec
 }
 
 interface Ctx {
+  /** scope (/wm) or full platform (/wm/full) */
+  edition: Edition
+  features: Features
+  /** URL prefix of this edition: '/wm' or '/wm/full' */
+  basePath: string
+  /** maps an in-app path ('/wm/alerts') to this edition ('/wm/full/alerts') */
+  href: (path: string) => string
+  modes: Mode[]
   mode: Mode
   setMode: (m: Mode) => void
   hour: number
@@ -81,8 +89,14 @@ function save(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage unavailable */ }
 }
 
-export function WmProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<Mode>(DEFAULT_MODE)
+export function WmProvider({ children, edition = 'scope' }: { children: ReactNode; edition?: Edition }) {
+  const features = EDITION_FEATURES[edition]
+  const basePath = EDITION_BASE[edition]
+  const modes = modesFor(features)
+  const defaultMode = defaultModeFor(features)
+  const prefsKey = edition === 'scope' ? 'wm:prefs' : `wm:prefs:${edition}`
+  const href = useCallback((path: string) => (path === '/wm' ? basePath : path.startsWith('/wm/') ? `${basePath}${path.slice(3)}` : path), [basePath])
+  const [mode, setModeState] = useState<Mode>(defaultMode)
   const [hour, setHourState] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [live, setLive] = useState<BaseHour[] | null>(null)
@@ -91,9 +105,10 @@ export function WmProvider({ children }: { children: ReactNode }) {
 
   // restore per-viewer preferences
   useEffect(() => {
-    const prefs = load<{ mode: Mode }>('wm:prefs', { mode: DEFAULT_MODE })
-    if (MODES.includes(prefs.mode)) setModeState(prefs.mode)
+    const prefs = load<{ mode: Mode }>(prefsKey, { mode: defaultMode })
+    if (modes.includes(prefs.mode)) setModeState(prefs.mode)
     setSettings(load('wm:settings', DEFAULT_SETTINGS))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // live forecast for the site, refreshed every 15 min
@@ -107,7 +122,7 @@ export function WmProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; clearInterval(t) }
   }, [])
 
-  const base = useMemo<BaseHour[] | null>(() => {
+  const baseHours = useMemo<BaseHour[] | null>(() => {
     if (mode === 'heat') return heatwaveBase(HOURS)
     return live
   }, [mode, live])
@@ -128,8 +143,8 @@ export function WmProvider({ children }: { children: ReactNode }) {
     setModeState(m)
     setHourState(startHour(m, nowHour))
     setPlaying(false)
-    save('wm:prefs', { mode: m })
-  }, [nowHour])
+    save(prefsKey, { mode: m })
+  }, [nowHour, prefsKey])
 
   const setHour = useCallback((h: number) => setHourState(Math.max(0, Math.min(maxHour, Math.round(h)))), [maxHour])
 
@@ -141,8 +156,8 @@ export function WmProvider({ children }: { children: ReactNode }) {
   }, [playing, maxHour])
 
   const snapshotAt = useCallback(
-    (h: number) => (base ? computeSnapshot(base, h, mode, settings.thresholds, settings.zones) : null),
-    [base, mode, settings.thresholds, settings.zones],
+    (h: number) => (baseHours ? computeSnapshot(baseHours, h, mode, settings.thresholds, settings.zones, true, features) : null),
+    [baseHours, mode, settings.thresholds, settings.zones, features],
   )
   const [ncmManual, setNcmManual] = useState<NcmWarning[]>([])
   const addNcm = useCallback((w: Omit<NcmWarning, 'id' | 'source'>) =>
@@ -156,16 +171,16 @@ export function WmProvider({ children }: { children: ReactNode }) {
   }, [snapshotAt, hour, ncmManual])
 
   const strip = useMemo(() => {
-    if (!base) return []
+    if (!baseHours) return []
     return Array.from({ length: maxHour + 1 }, (_, i) => {
-      const snap = computeSnapshot(base, i, mode, settings.thresholds, settings.zones, false)
+      const snap = computeSnapshot(baseHours, i, mode, settings.thresholds, settings.zones, false, features)
       // journeys in scope: colour by route decision; otherwise by the worst TWL zone
-      const decision: Decision = FEATURES.journeys
+      const decision: Decision = features.journeys
         ? (snap.routes.some(r => r.decision === 'stop') ? 'stop' : snap.routes.some(r => r.decision === 'caution') ? 'caution' : 'go')
         : (snap.plant.worstZone === 'withdrawal' ? 'stop' : snap.plant.worstZone === 'buffer' ? 'caution' : 'go')
       return { decision, snap }
     })
-  }, [base, mode, maxHour, settings.thresholds, settings.zones])
+  }, [baseHours, mode, maxHour, settings.thresholds, settings.zones, features])
 
   const updateSettings = useCallback((patch: Partial<WmSettings>) => {
     setSettings(prev => {
@@ -178,8 +193,9 @@ export function WmProvider({ children }: { children: ReactNode }) {
 
   return (
     <WmContext.Provider value={{
+      edition, features, basePath, href, modes,
       mode, setMode, hour, setHour, maxHour, nowHour, playing, setPlaying,
-      base, liveError, snapshot, snapshotAt, strip, settings, updateSettings, resetSettings,
+      base: baseHours, liveError, snapshot, snapshotAt, strip, settings, updateSettings, resetSettings,
       ncmManual, addNcm, clearNcm,
     }}>
       {children}
@@ -194,8 +210,11 @@ export function useWm() {
 }
 
 /** modes offered in the header (dust storm only when visibility and dust are in scope) */
-export const MODES: Mode[] = FEATURES.dustStorm ? ['live', 'storm', 'heat'] : ['live', 'heat']
-const DEFAULT_MODE: Mode = FEATURES.dustStorm ? 'storm' : 'heat'
+export function modesFor(f: Features): Mode[] { return f.dustStorm ? ['live', 'storm', 'heat'] : ['live', 'heat'] }
+function defaultModeFor(f: Features): Mode { return f.dustStorm ? 'storm' : 'heat' }
+
+/** feature flags of the current edition */
+export function useFeatures() { return useWm().features }
 
 export const MODE_LABEL: Record<Mode, string> = {
   live:  'Live',

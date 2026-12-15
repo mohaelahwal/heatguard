@@ -15,7 +15,7 @@ import { askWm } from './ai-dock'
 /** CCTV popup for one journey route. Follows the timeline live: the feed shows the
  *  sand-storm clip whenever the route is not GO, and the clear-view clip when it is. */
 export function RouteCctvModal({ routeId, onClose }: { routeId: string; onClose: () => void }) {
-  const { snapshot: s, settings } = useWm()
+  const { snapshot: s, settings, href } = useWm()
   const def = ROUTES.find(r => r.id === routeId)
   const [camIdx, setCamIdx] = useState(0)
 
@@ -82,7 +82,7 @@ export function RouteCctvModal({ routeId, onClose }: { routeId: string; onClose:
               className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-[#00D15A] text-[#0C2A1F] text-[11px] font-bold">
               <Sparkles className="w-3.5 h-3.5" /> Ask AI
             </button>
-            <Link href="/wm/journeys" className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-white/10 text-[11px] font-semibold hover:bg-white/15">
+            <Link href={href('/wm/journeys')} className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-white/10 text-[11px] font-semibold hover:bg-white/15">
               All cameras <ChevronRight className="w-3 h-3" />
             </Link>
           </div>

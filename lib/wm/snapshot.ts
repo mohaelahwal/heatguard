@@ -4,9 +4,9 @@
    Pure & deterministic: same inputs ⇒ same output (client and server).
 ────────────────────────────────────────────────────────────────── */
 import {
-  STATIONS, CAMERAS, ROUTES, MUSTER_POINTS, STALE_AFTER_MIN, FEATURES,
+  STATIONS, CAMERAS, ROUTES, MUSTER_POINTS, STALE_AFTER_MIN, EDITION_FEATURES,
   DEFAULT_THRESHOLDS, DEFAULT_ZONE_CONTROLS,
-  type Thresholds, type TwlZone, type ZoneControl, type SensorKey,
+  type Thresholds, type TwlZone, type ZoneControl, type SensorKey, type Features,
 } from './config'
 import { wetBulb, estimateGlobe, twl, twlZone, visibilityFromDust, ZONE_RANK, compass, formatVis } from './physics'
 import { stormAt, stormPhase, STORM } from './storm'
@@ -202,6 +202,7 @@ export function computeSnapshot(
   thresholds: Thresholds = DEFAULT_THRESHOLDS,
   zones: Record<TwlZone, ZoneControl> = DEFAULT_ZONE_CONTROLS,
   withClearance = true,
+  features: Features = EDITION_FEATURES.scope,
 ): Snapshot {
   const h = Math.max(0, Math.min(baseHours.length - 1, hour))
   const base = baseHours[h]
@@ -257,7 +258,7 @@ export function computeSnapshot(
 
   const futures = new Map<number, Snapshot>()
   const futureAt = (k: number) => {
-    if (!futures.has(k)) futures.set(k, computeSnapshot(baseHours, k, mode, thresholds, zones, false))
+    if (!futures.has(k)) futures.set(k, computeSnapshot(baseHours, k, mode, thresholds, zones, false, features))
     return futures.get(k)!
   }
 
@@ -283,8 +284,8 @@ export function computeSnapshot(
   })
 
   const storm = mode === 'storm' ? stormPhase(h) : null
-  const ncm = FEATURES.ncm ? ncmFromForecast(baseHours, h, mode) : []
-  const alerts = buildAlerts({ stations, routes, plant, storm, thresholds, ncm })
+  const ncm = features.ncm ? ncmFromForecast(baseHours, h, mode) : []
+  const alerts = buildAlerts({ stations, routes, plant, storm, thresholds, ncm, features })
 
   return { hour: h, time: base.time, mode, stations, plant, routes, cameras, alerts, muster, storm, ncm }
 }
@@ -293,7 +294,7 @@ export function computeSnapshot(
 
 function buildAlerts(p: {
   stations: StationReading[]; routes: RouteStatus[]
-  plant: Snapshot['plant']; storm: Snapshot['storm']; thresholds: Thresholds; ncm: NcmWarning[]
+  plant: Snapshot['plant']; storm: Snapshot['storm']; thresholds: Thresholds; ncm: NcmWarning[]; features: Features
 }): Alert[] {
   const out: Alert[] = []
   const t = p.thresholds
@@ -335,7 +336,7 @@ function buildAlerts(p: {
     }
   }
 
-  for (const r of FEATURES.journeys ? p.routes : []) {
+  for (const r of p.features.journeys ? p.routes : []) {
     if (r.decision === 'stop') {
       out.push({
         id: `vis-s-${r.id}`, severity: 'critical', category: 'Visibility',
@@ -380,7 +381,7 @@ function buildAlerts(p: {
     out.push({ id: 'wind-crane-c', severity: 'warning', category: 'Wind', title: `Gusts ${p.plant.gustKmh} km/h — monitor lifts`, detail: `Approaching crane limit ${t.craneGustStop} km/h.` })
   }
 
-  if (FEATURES.dustStorm && p.plant.maxDust >= t.dustStop) {
+  if (p.features.dustStorm && p.plant.maxDust >= t.dustStop) {
     out.push({
       id: 'dust-high', severity: 'warning', category: 'Dust',
       title: `Airborne dust ${p.plant.maxDust.toLocaleString()} µg/m³`,
@@ -394,7 +395,7 @@ function buildAlerts(p: {
     })
   }
 
-  if (FEATURES.dustStorm && p.storm && p.storm.phase === 'approaching' && p.storm.etaHours != null) {
+  if (p.features.dustStorm && p.storm && p.storm.phase === 'approaching' && p.storm.etaHours != null) {
     const n = Math.max(1, Math.round(p.storm.etaHours))
     out.push({
       id: 'storm-eta', severity: n <= 2 ? 'critical' : 'warning', category: 'Storm',
@@ -421,23 +422,22 @@ export function sortAlerts(out: Alert[]): Alert[] {
 
 function round1(x: number) { return Math.round(x * 10) / 10 }
 
-/** Compact text summary for the AI assistant. */
-export function snapshotSummary(s: Snapshot, label: string): string {
+/** Compact text summary for the AI assistant (only the modules of the current edition). */
+export function snapshotSummary(s: Snapshot, label: string, f: Features = EDITION_FEATURES.scope): string {
   const st = s.stations.map(x =>
-    `${x.id} (${x.area}${x.stale ? ', OFFLINE' : ''}): Ta ${x.ta}°C RH ${x.rh}% Twb ${x.twb} Tg ${x.tg}${x.tgEstimated ? ' est.' : ''} wind ${x.windKmh} km/h from ${compass(x.windDir)} gust ${x.gustKmh} vis ${formatVis(x.visM)} dust ${x.dust} TWL ${x.twl} ${x.zone.toUpperCase()}`,
+    `${x.id} (${x.area}${x.stale ? ', OFFLINE' : ''}): Ta ${x.ta}°C RH ${x.rh}% Twb ${x.twb} Tg ${x.tg}${x.tgEstimated ? ' est.' : ''} wind ${x.windKmh} km/h from ${compass(x.windDir)} gust ${x.gustKmh}${f.dustStorm ? ` vis ${formatVis(x.visM)} dust ${x.dust}` : ''} TWL ${x.twl} ${x.zone.toUpperCase()}`,
   ).join('\n')
   const routes = s.routes.map(r => `${r.id} ${r.name}: ${r.decision.toUpperCase()} (min vis ${formatVis(r.minVisM)} at ${r.limiting}${r.clearsInH ? `, clears in ~${r.clearsInH} h` : ''})`).join('\n')
-  const alerts = s.alerts.map(a => `[${a.severity}] ${a.title} — ${a.detail}`).join('\n') || 'none'
+  const alerts = s.alerts.map(a => `[${a.severity}] ${a.title} — ${a.detail}${a.access ? ` (access: ${a.access.target})` : ''}`).join('\n') || 'none'
   const muster = s.muster.map(m => `${m.name}: ${m.status}`).join(', ')
   const ncm = s.ncm.map(w => `${NCM_LEVEL_LABEL[w.level]} ${NCM_KIND_LABEL[w.kind]} ${w.from.slice(11, 16)}–${w.to.slice(11, 16)} (${w.peak}; ${w.source === 'operator' ? 'NCM bulletin entered by control room' : 'raised from site forecast'})`).join('; ') || 'none'
-  return `${label} · ${s.time} (site time) · mode ${s.mode.toUpperCase()}${s.storm ? ` · storm: ${s.storm.label}` : ''}
-PLANT: Ta ${s.plant.ta}°C RH ${s.plant.rh}% wind ${s.plant.windKmh} km/h from ${compass(s.plant.windDir)} gust ${s.plant.gustKmh} · worst TWL ${s.plant.minTwl} (${s.plant.worstZone}) · min vis ${formatVis(s.plant.minVisM)} · max dust ${s.plant.maxDust} µg/m³ · stations online ${s.plant.online}/${s.plant.total}
-STATIONS:
-${st}
-ROUTES:
-${routes}
-H2S MUSTER (wind-based): ${muster}
-NCM WEATHER WARNINGS: ${ncm}
-ALERTS:
-${alerts}`
+  return [
+    `${label} · ${s.time} (site time) · mode ${s.mode.toUpperCase()}${s.storm ? ` · storm: ${s.storm.label}` : ''}`,
+    `PLANT: Ta ${s.plant.ta}°C RH ${s.plant.rh}% wind ${s.plant.windKmh} km/h from ${compass(s.plant.windDir)} gust ${s.plant.gustKmh} · worst TWL ${s.plant.minTwl} (${s.plant.worstZone})${f.dustStorm ? ` · min vis ${formatVis(s.plant.minVisM)} · max dust ${s.plant.maxDust} µg/m³` : ''} · stations online ${s.plant.online}/${s.plant.total}`,
+    `STATIONS:\n${st}`,
+    ...(f.journeys ? [`ROUTES:\n${routes}`] : []),
+    ...(f.h2sDrill ? [`H2S MUSTER (wind-based): ${muster}`] : []),
+    ...(f.ncm ? [`NCM WEATHER WARNINGS: ${ncm}`] : []),
+    `ALERTS:\n${alerts}`,
+  ].join('\n')
 }

@@ -14,7 +14,7 @@ import { Html, OrbitControls, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import type { Decision, Snapshot } from '@/lib/wm/snapshot'
-import { CAMERAS, DEFAULT_ZONE_CONTROLS, FEATURES, MUSTER_POINTS, ROAD_NETWORK, ROUTES, smoothPath } from '@/lib/wm/config'
+import { CAMERAS, DEFAULT_ZONE_CONTROLS, EDITION_FEATURES, MUSTER_POINTS, ROAD_NETWORK, ROUTES, smoothPath, type Features } from '@/lib/wm/config'
 import { formatVis } from '@/lib/wm/physics'
 import { STORM } from '@/lib/wm/storm'
 
@@ -855,7 +855,7 @@ function routeLabelPoint(pts: THREE.Vector3[], r: number) {
   return pts.find(p => p.length() > r) ?? pts[pts.length - 1]
 }
 
-function RoutesAndGates({ snap, night }: { snap: Snapshot; night: boolean }) {
+function RoutesAndGates({ snap, night, journeys }: { snap: Snapshot; night: boolean; journeys: boolean }) {
   const roads = useRoads()
   const decisions = useMemo(() => Object.fromEntries(snap.routes.map(r => [r.id, r.decision])) as Record<string, Decision>, [snap.routes])
   const paths = useMemo(() => Object.fromEntries(Object.keys(FLEETS).map(id => [id, trafficPath(id)])), [])
@@ -868,7 +868,7 @@ function RoutesAndGates({ snap, night }: { snap: Snapshot; night: boolean }) {
   return (
     <group>
       <Roads roads={roads} decisions={decisions} />
-      {FEATURES.journeys ? (<>
+      {journeys ? (<>
         <Gate at={v3(0, -FZ)} out={v3(0, -1)} label="MAIN GATE" decision={decisions.MAR} main />
         <Gate at={v3(FX, 0)} out={v3(1, 0)} label="CAMP GATE" decision={decisions.CMP} />
         <Gate at={v3(0, FZ)} out={v3(0, 1)} label="SOUTH GATE · TRUCKS" decision={decisions.WPS} />
@@ -883,7 +883,7 @@ function RoutesAndGates({ snap, night }: { snap: Snapshot; night: boolean }) {
       {Object.entries(FLEETS).map(([id, fleet]) => (
         <Traffic key={id} pts={paths[id]} decision={decisions[id] ?? 'go'} fleet={fleet} night={night} />
       ))}
-      {FEATURES.journeys && labels.map(l => {
+      {journeys && labels.map(l => {
         const r = snap.routes.find(x => x.id === l.id)!
         return (
           <group key={l.id} position={l.at}>
@@ -1021,7 +1021,7 @@ function StationMast({ s, at, label }: { s: Snapshot['stations'][number]; at: TH
   )
 }
 
-function WellPad({ s }: { s: Snapshot['stations'][number] }) {
+function WellPad({ s, dust }: { s: Snapshot['stations'][number]; dust: boolean }) {
   const dist = Math.hypot(s.eastKm, s.northKm)
   const at = kmToScene(s.eastKm, s.northKm)
   return (
@@ -1037,7 +1037,7 @@ function WellPad({ s }: { s: Snapshot['stations'][number] }) {
         <HVessel pos={[6, 0, -6]} len={5} r={1.2} />
         <Block pos={[-6, 0, -7]} size={[5, 3, 4]} color={C.terracotta} />
       </group>
-      <StationMast s={s} at={at.clone().add(new THREE.Vector3(-8, 0, 3))} label={s.stale ? `${dist.toFixed(0)} km · offline` : FEATURES.dustStorm ? `${dist.toFixed(0)} km · ${formatVis(s.visM)}` : `${dist.toFixed(0)} km · ${s.twl} W/m²`} />
+      <StationMast s={s} at={at.clone().add(new THREE.Vector3(-8, 0, 3))} label={s.stale ? `${dist.toFixed(0)} km · offline` : dust ? `${dist.toFixed(0)} km · ${formatVis(s.visM)}` : `${dist.toFixed(0)} km · ${s.twl} W/m²`} />
     </group>
   )
 }
@@ -1208,8 +1208,8 @@ function CameraRig({ introKey, autoRotate }: { introKey: number; autoRotate: boo
 /* stable object: a new camera prop on every render can make r3f re-apply it */
 const CAMERA = { fov: 38, near: 1, far: 7000, position: CAM_FROM }
 
-export default function PlantScene({ snap, introKey, showH2S, autoRotate }: {
-  snap: Snapshot; introKey: number; showH2S: boolean; autoRotate: boolean
+export default function PlantScene({ snap, introKey, showH2S, autoRotate, features = EDITION_FEATURES.scope }: {
+  snap: Snapshot; introKey: number; showH2S: boolean; autoRotate: boolean; features?: Features
 }) {
   const sand = useMemo(() => (typeof document !== 'undefined' ? makeSandTexture() : null), [])
   const hr = hourOfDay(snap.time)
@@ -1225,11 +1225,11 @@ export default function PlantScene({ snap, introKey, showH2S, autoRotate }: {
         <meshStandardMaterial map={sand ?? undefined} color={C.sand} roughness={1} />
       </mesh>
       <Plant snap={snap} night={night} />
-      <RoutesAndGates snap={snap} night={night} />
+      <RoutesAndGates snap={snap} night={night} journeys={features.journeys} />
       {plantStations.map(s => (
         <StationMast key={s.id} s={s} at={kmToScene(s.eastKm, s.northKm)} label={s.stale ? 'offline' : `${s.twl} W/m²`} />
       ))}
-      {pads.map(s => <WellPad key={s.id} s={s} />)}
+      {pads.map(s => <WellPad key={s.id} s={s} dust={features.dustStorm} />)}
       <Muster snap={snap} show={showH2S} />
       <H2SPlume snap={snap} show={showH2S} />
       <DustWall snap={snap} />

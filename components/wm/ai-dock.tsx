@@ -9,18 +9,21 @@ import { cn } from '@/lib/utils'
 import { useWm, MODE_LABEL } from '@/lib/wm/context'
 import { snapshotSummary, type Snapshot } from '@/lib/wm/snapshot'
 import { formatVis } from '@/lib/wm/physics'
-import { NAV } from './shell'
+import { activeNav, navFor } from './shell'
+import { OptionTag } from './ui'
+import type { Features } from '@/lib/wm/config'
 
 /* Open the dock from anywhere: askWm('question') */
 export function askWm(question: string) {
   window.dispatchEvent(new CustomEvent('wm-ask', { detail: question }))
 }
 
-function outlook(strip: { snap: Snapshot }[], from: number): string {
+function outlook(strip: { snap: Snapshot }[], from: number, f: Features): string {
   const lines: string[] = []
   for (let i = from; i < strip.length; i += 2) {
     const s = strip[i].snap
-    lines.push(`+${i - from}h ${s.time.slice(5, 16)}: routes ${s.routes.map(r => `${r.id}:${r.decision}`).join(' ')} | min vis ${formatVis(s.plant.minVisM)} | worst TWL ${s.plant.minTwl} ${s.plant.worstZone} | gust ${s.plant.gustKmh}${s.storm ? ` | ${s.storm.label}` : ''}`)
+    const extra = f.journeys ? `routes ${s.routes.map(r => `${r.id}:${r.decision}`).join(' ')} | min vis ${formatVis(s.plant.minVisM)} | ` : `air ${s.plant.ta}°C | `
+    lines.push(`+${i - from}h ${s.time.slice(5, 16)}: ${extra}worst TWL ${s.plant.minTwl} ${s.plant.worstZone} | gust ${s.plant.gustKmh}${s.storm ? ` | ${s.storm.label}` : ''}`)
   }
   return lines.join('\n')
 }
@@ -36,7 +39,7 @@ function render(text: string) {
 
 export function AiDock() {
   const pathname = usePathname()
-  const { snapshot, strip, hour, mode, settings } = useWm()
+  const { snapshot, strip, hour, mode, settings, features, edition } = useWm()
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [language, setLanguage] = useState<'en' | 'ar'>('en')
@@ -54,17 +57,18 @@ export function AiDock() {
   const { messages, sendMessage, status, error, stop } = useChat({ transport })
   const busy = status === 'submitted' || status === 'streaming'
 
-  const view = NAV.find(n => (n.href === '/wm' ? pathname === '/wm' || pathname === '/' : pathname.startsWith(n.href)))?.label ?? 'Command Center'
+  const view = activeNav(navFor(features), pathname)?.label ?? 'Command Center'
 
   const ask = useCallback((text: string, fromVoice = false) => {
     const q = text.trim()
     if (!q || !snapshot) return
     speakNext.current = fromVoice || autoSpeak
-    const context = `${snapshotSummary(snapshot, `Selected time on the timeline`)}\n\nOUTLOOK (every 2 h from selected time):\n${outlook(strip, hour)}\n\nMode: ${MODE_LABEL[mode]}. Journey limits: GO ≥ ${settings.thresholds.visGo} m, STOP < ${settings.thresholds.visStop} m. Crane gust stop ${settings.thresholds.craneGustStop} km/h.`
-    sendMessage({ text: q }, { body: { snapshot: context, view, language } })
+    const limits = features.journeys ? `Journey limits: GO ≥ ${settings.thresholds.visGo} m, STOP < ${settings.thresholds.visStop} m. ` : ''
+    const context = `${snapshotSummary(snapshot, `Selected time on the timeline`, features)}\n\nOUTLOOK (every 2 h from selected time):\n${outlook(strip, hour, features)}\n\nMode: ${MODE_LABEL[mode]}. ${limits}Crane gust stop ${settings.thresholds.craneGustStop} km/h.`
+    sendMessage({ text: q }, { body: { snapshot: context, view, language, edition } })
     setInput('')
     setOpen(true)
-  }, [snapshot, strip, hour, mode, settings.thresholds, view, language, autoSpeak, sendMessage])
+  }, [snapshot, strip, hour, mode, settings.thresholds, view, language, autoSpeak, sendMessage, features, edition])
 
   // external "Ask AI" buttons
   useEffect(() => {
@@ -143,25 +147,29 @@ export function AiDock() {
   const suggestions = useMemo(() => {
     if (!snapshot) return []
     const out: string[] = []
-    const stopRoute = snapshot.routes.find(r => r.decision === 'stop')
-    const cautionRoute = snapshot.routes.find(r => r.decision === 'caution')
-    if (stopRoute) out.push(`When can convoys use the ${stopRoute.name} again?`)
-    else if (cautionRoute) out.push(`Can a crew leave for ${cautionRoute.to} now?`)
-    else out.push('Can teams leave for the west well pads now?')
+    if (features.journeys) {
+      const stopRoute = snapshot.routes.find(r => r.decision === 'stop')
+      const cautionRoute = snapshot.routes.find(r => r.decision === 'caution')
+      if (stopRoute) out.push(`When can convoys use the ${stopRoute.name} again?`)
+      else if (cautionRoute) out.push(`Can a crew leave for ${cautionRoute.to} now?`)
+      else out.push('Can teams leave for the west well pads now?')
+    }
     if (snapshot.storm?.phase === 'approaching') out.push('How long until the dust storm hits and what should we prepare?')
     if (snapshot.plant.worstZone !== 'unrestricted') out.push(`What controls apply for the ${snapshot.plant.worstZone} TWL zone?`)
-    out.push('If there is an H2S release now, which muster point should we use?')
+    else out.push('Which stations are closest to the Buffer zone today?')
+    if (!features.journeys) out.push('Should the Red Zone boom barrier be restricted now?')
+    if (features.h2sDrill) out.push('If there is an H2S release now, which muster point should we use?')
     out.push('Summarise the next 12 hours for the shift supervisor')
     out.push(language === 'ar' ? 'اكتب إعلان PAGA بالعربية للظروف الحالية' : 'Draft a PAGA announcement for current conditions')
     return out.slice(0, 5)
-  }, [snapshot, language])
+  }, [snapshot, language, features])
 
   const insight = snapshot && (() => {
-    const stops = snapshot.routes.filter(r => r.decision === 'stop')
+    const stops = features.journeys ? snapshot.routes.filter(r => r.decision === 'stop') : []
     if (stops.length) return `${stops.length} route${stops.length > 1 ? 's' : ''} on STOP — lowest visibility ${formatVis(snapshot.plant.minVisM)}.`
     if (snapshot.storm?.phase === 'approaching') return snapshot.storm.label
     if (snapshot.plant.worstZone !== 'unrestricted') return `Heat stress: worst TWL ${snapshot.plant.minTwl} W/m² (${snapshot.plant.worstZone}).`
-    return 'All journeys GO and heat stress unrestricted.'
+    return features.journeys ? 'All journeys GO and heat stress unrestricted.' : 'Heat stress unrestricted at all online stations.'
   })()
 
   const critical = snapshot?.alerts.some(a => a.severity === 'critical')
@@ -186,7 +194,7 @@ export function AiDock() {
           <div className="bg-[#0C2A1F] text-white px-4 py-3 flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#00D15A]/15 flex items-center justify-center"><Bot className="w-5 h-5 text-[#00D15A]" /></div>
             <div className="flex-1 min-w-0">
-              <p className="text-[14px] font-bold leading-tight">HeatGuard AI</p>
+              <p className="text-[14px] font-bold leading-tight flex items-center gap-2">HeatGuard AI <OptionTag k="ai" dark /></p>
               <p className="text-[10px] text-[#00D15A] truncate">Weather Monitoring · {view}</p>
             </div>
             <button onClick={() => setLanguage(l => (l === 'en' ? 'ar' : 'en'))} className="text-[11px] font-bold px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20" title="Reply language">
@@ -209,7 +217,7 @@ export function AiDock() {
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3" dir={language === 'ar' ? 'auto' : undefined}>
             {messages.length === 0 && (
               <div className="text-[12px] text-gray-500 leading-relaxed">
-                <p className="font-semibold text-gray-800 mb-1">Hi — I&apos;m watching all 13 stations, 5 routes and 8 cameras.</p>
+                <p className="font-semibold text-gray-800 mb-1">Hi — I&apos;m watching all 13 stations{features.journeys ? ', 5 routes and 8 cameras' : ', the heat-stress zones and the safety actions'}.</p>
                 <p>Ask me anything, or tap the mic and speak. I&apos;ll answer out loud.</p>
               </div>
             )}
@@ -246,7 +254,7 @@ export function AiDock() {
             </button>
             <form className="flex-1 flex items-center gap-2" onSubmit={e => { e.preventDefault(); ask(input) }}>
               <input value={input} onChange={e => setInput(e.target.value)} dir="auto"
-                placeholder={recording ? 'Listening… tap ■ to send' : language === 'ar' ? 'اسأل عن الطقس أو الرؤية أو الرحلات…' : 'Ask about visibility, TWL, journeys…'}
+                placeholder={recording ? 'Listening… tap ■ to send' : language === 'ar' ? (features.journeys ? 'اسأل عن الطقس أو الرؤية أو الرحلات…' : 'اسأل عن الطقس أو الإجهاد الحراري أو الإجراءات…') : features.journeys ? 'Ask about visibility, TWL, journeys…' : 'Ask about TWL, stations, PAGA, the barrier…'}
                 className="flex-1 h-10 rounded-full bg-slate-50 border border-slate-200 px-4 text-[13px] outline-none focus:border-[#00D15A]" />
               {busy
                 ? <button type="button" onClick={() => stop()} className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center" aria-label="Stop"><Square className="w-3.5 h-3.5" /></button>

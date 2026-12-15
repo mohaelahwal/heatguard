@@ -134,6 +134,7 @@ A separate product on the same codebase: a weather, dust, visibility and heat-st
   - `wm.*` hosts are rewritten to `/wm/*`.
   - `/api/wm/*` needs the signed `wm_session` cookie (`lib/wm/session.ts`). Login is in `lib/actions/wm-auth.ts`.
 - **Code:** `app/wm/`, `app/api/wm/` (chat, speak, transcribe, translate), `components/wm/` and `lib/wm/` (config, context, snapshot, storm, physics, weather, page-info).
+- **Editions:** `/wm` (and wm.heatguard.ae) is the proposed scope from ADNOC's Q&A; `/wm/full` (wm.heatguard.ae/full) shows every module. Flags per edition are in `EDITION_FEATURES` (`lib/wm/config.ts`); read them with `useWm().features` and build links with `useWm().href('/wm/...')`. `/wm/full/*` pages re-export the `(app)` pages. Optional items O-1…O-4 are in `OPTIONS`; the "i" popup (`lib/wm/page-info.ts`) tags each component required / optional / additional.
 - **State:** `useWm()` covers mode (live/storm/heat), `hour` over a 7-day horizon (168 h), snapshot, strip and settings.
 - **Automatic actions:** off by default. Each cause-and-effect row (`CAUSE_EFFECT` in `lib/wm/config.ts`) can be set to automatic in Settings once the HSE-approved C&E reference is entered; `actionModeFor()` in `lib/wm/context.tsx` decides approval vs automatic. Operators can cancel or release any automatic action; all are in the audit trail.
 - **NCM warnings:** heavy rain and high wind. Raised from the site forecast in NCM format (`ncmFromForecast` in `lib/wm/snapshot.ts`) until the NCM feed is connected, or entered by the operator on Alerts & PAGA.

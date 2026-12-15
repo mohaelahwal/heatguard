@@ -7,7 +7,6 @@ import { cn } from '@/lib/utils'
 import { useWm, actionModeFor } from '@/lib/wm/context'
 import { NCM_KIND_LABEL, NCM_LEVEL_LABEL, type Alert, type NcmKind, type NcmLevel } from '@/lib/wm/snapshot'
 import { Card, SeverityPill, timeLabel } from '@/components/wm/ui'
-import { FEATURES } from '@/lib/wm/config'
 import { askWm } from '@/components/wm/ai-dock'
 
 interface Audit { id: number | string; at: string; kind: 'PAGA' | 'Access' | 'Ack' | 'NCM'; text: string; by: string; result: string; auto?: boolean }
@@ -84,12 +83,13 @@ function NcmCard({ onPaga, log }: { onPaga: (a: Alert) => void; log: (kind: Audi
   )
 }
 
-const ZONES = FEATURES.journeys ? ['Plant-wide', 'Main plant', 'Process area', 'Well pads', 'Accommodation camp', 'All drivers'] : ['Plant-wide', 'Main plant', 'Process area', 'Well pads', 'Accommodation camp']
+const ZONES_BASE = ['Plant-wide', 'Main plant', 'Process area', 'Well pads', 'Accommodation camp']
 
 type Lang = 'en' | 'hi' | 'ar'
 
 export default function AlertsPage() {
-  const { snapshot: s, settings } = useWm()
+  const { snapshot: s, settings, features, href } = useWm()
+  const ZONES = features.journeys ? [...ZONES_BASE, 'All drivers'] : ZONES_BASE
   const [acked, setAcked] = useState<Set<string>>(new Set())
   const [selected, setSelected] = useState<string | null>(null)
   const [en, setEn] = useState('')
@@ -172,7 +172,7 @@ export default function AlertsPage() {
         {autoOn
           ? <span><b>Automatic mode on</b> · approved C&amp;E: {auto.approvalRef} · {autoRows} row{autoRows === 1 ? '' : 's'} automatic. Automatic actions are logged below and can be cancelled or released by the operator.</span>
           : <span><b>Operator approval mode.</b> Every PAGA announcement and access action needs approval. Rows of the cause-and-effect matrix can be set to automatic once HSE approves it.</span>}
-        <Link href="/wm/settings" className={cn('ml-auto font-bold', autoOn ? 'text-[#00D15A]' : 'text-[#00A847]')}>Cause &amp; effect →</Link>
+        <Link href={href('/wm/settings')} className={cn('ml-auto font-bold', autoOn ? 'text-[#00D15A]' : 'text-[#00A847]')}>Cause &amp; effect →</Link>
       </div>
 
       <div className="grid xl:grid-cols-12 gap-5">
@@ -200,7 +200,7 @@ export default function AlertsPage() {
                       ? <span className="text-[11px] font-semibold text-gray-400 px-1 py-1">Auto PAGA cancelled</span>
                       : <button onClick={() => { setCancelled(x => new Set(x).add(a.id)); log('PAGA', `[${a.paga!.zone}] ${a.title}`, `Automatic broadcast cancelled (${modeOf(a.id).ce!.id})`) }} className="text-[11px] font-bold text-white bg-[#0C2A1F] rounded-lg px-2.5 py-1 flex items-center gap-1"><Megaphone className="w-3 h-3 text-[#00D15A]" /> Auto PAGA sent · Cancel</button>)
                     : <button onClick={() => load(a)} className="text-[11px] font-bold text-[#0C2A1F] bg-[#00D15A]/15 rounded-lg px-2.5 py-1 flex items-center gap-1"><Megaphone className="w-3 h-3" /> PAGA</button>)}
-                  {FEATURES.ai && <button onClick={() => askWm(`Alert: ${a.title}. ${a.detail} What should the control room do now?`)} className="text-[11px] font-semibold text-gray-500 bg-slate-100 rounded-lg px-2.5 py-1 flex items-center gap-1"><Sparkles className="w-3 h-3" /> Ask AI</button>}
+                  {features.ai && <button onClick={() => askWm(`Alert: ${a.title}. ${a.detail} What should the control room do now?`)} className="text-[11px] font-semibold text-gray-500 bg-slate-100 rounded-lg px-2.5 py-1 flex items-center gap-1"><Sparkles className="w-3 h-3" /> Ask AI</button>}
                 </div>
               </div>
             ))}
@@ -258,7 +258,7 @@ export default function AlertsPage() {
 
       {/* Access control */}
       <Card title={<span className="flex items-center gap-2"><Lock className="w-4 h-4" /> Access control · Red Zone boom barrier</span>}
-        subtitle={autoOn ? 'Honeywell EBI R600 · BACnet or Modbus over Ethernet/IP. Red Zone boom barrier today; Security Gates 1, 2 and the Sulphur gate can be added. Rows set to automatic in the approved C&E execute on their own and can be released by the operator; all others need approval.' : 'Honeywell EBI R600 · BACnet or Modbus over Ethernet/IP. Red Zone boom barrier today; Security Gates 1, 2 and the Sulphur gate can be added. No barrier or access action happens without operator approval.'}>
+        subtitle={autoOn ? 'Honeywell EBI R600 · BACnet or Modbus over Ethernet/IP. Red Zone boom barrier today; Security Gates 1, 2 and the Sulphur gate can be added (option O-4). Rows set to automatic in the approved C&E execute on their own and can be released by the operator; all others need approval.' : 'Honeywell EBI R600 · BACnet or Modbus over Ethernet/IP. Red Zone boom barrier today; Security Gates 1, 2 and the Sulphur gate can be added (option O-4). No barrier or access action happens without operator approval.'}>
         {accessAlerts.length === 0 ? <p className="text-[12px] text-gray-400">No restriction suggested at this time.</p> : (
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
             {accessAlerts.map(a => {
@@ -297,7 +297,7 @@ export default function AlertsPage() {
         )}
       </Card>
 
-      {FEATURES.ncm && <NcmCard onPaga={load} log={log} />}
+      {features.ncm && <NcmCard onPaga={load} log={log} />}
 
       <Card title={<span className="flex items-center gap-2"><ScrollText className="w-4 h-4" /> Audit trail</span>} subtitle="Write-once log of approvals, automatic actions and overrides, kept in the on-site data store and reports.">
         {audit.length + autoAudit.length === 0 ? <p className="text-[12px] text-gray-400">No actions yet.</p> : (

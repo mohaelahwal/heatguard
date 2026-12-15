@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { CameraStatus } from '@/lib/wm/snapshot'
 import { formatVis } from '@/lib/wm/physics'
-import { demoClip, FEATURES } from '@/lib/wm/config'
+import { demoClip } from '@/lib/wm/config'
+import { useWm } from '@/lib/wm/context'
 import { DecisionPill } from './ui'
 
 type Kind = 'hls' | 'youtube' | 'vimeo' | 'video' | 'iframe' | 'sim'
@@ -227,6 +228,7 @@ function LazyEmbed({ src, k, seed, title, posterOnly }: { src: string; k: Kind; 
 export function CameraFeed({ cam, url, time, night, className, large = false, mini = false, onClick }: {
   cam: CameraStatus; url?: string; time: string; night: boolean; className?: string; large?: boolean; mini?: boolean; onClick?: () => void
 }) {
+  const { features } = useWm()
   const seed = Number(cam.id.replace(/\D/g, '')) || 1
   // no stream configured → demo footage that matches the conditions (dust clip below the GO limit)
   const src = url || demoClip(cam.id, cam.decision !== 'go')
@@ -249,10 +251,10 @@ export function CameraFeed({ cam, url, time, night, className, large = false, mi
           </p>
           {!mini && <p className="text-[9px] text-white/70 font-mono">{time.replace('T', ' ')} GST · {cam.facing}</p>}
         </div>
-        {FEATURES.journeys && <DecisionPill d={cam.decision} />}
+        {features.journeys && <DecisionPill d={cam.decision} />}
       </div>
       <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent">
-        {FEATURES.journeys
+        {features.journeys
           ? <p className="text-white text-[11px]"><span className="text-white/60">Visibility</span> <b className={large ? 'text-lg' : ''}>{formatVis(cam.visM)}</b></p>
           : <p className="text-white/70 text-[10px] font-semibold">Honeywell DVM</p>}
         {!mini && <span className="text-[8.5px] font-bold tracking-wider text-white/80 bg-black/40 px-1.5 py-0.5 rounded">LIVE</span>}

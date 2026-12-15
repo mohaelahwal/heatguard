@@ -1,8 +1,9 @@
 /* ──────────────────────────────────────────────────────────────────
    Heatguard Weather Monitoring — site configuration
    Desert gas plant, Al Dhafra Region, Abu Dhabi.
-   Station / interface details mirror the preliminary briefing and are
-   NOT physically verified — everything marked "to be confirmed".
+   Station / interface details follow ADNOC's infrastructure answers
+   (10 Dec 2026) and clarifications (15 Dec 2026); items not yet
+   confirmed are subject to the site survey.
 ────────────────────────────────────────────────────────────────── */
 
 export const WM_NAME = 'Heatguard Weather Monitoring'
@@ -16,22 +17,41 @@ export const SITE = {
   lng: 53.62,
 }
 
-/* ── Scope ─────────────────────────────────────────────────────────
-   The system as covered by ADNOC's infrastructure answers (10 Dec 2026):
-   stations read from the DCS, TWL, PAGA, access control (Red Zone boom
-   barrier), CCTV through Honeywell DVM, plus the Digital Twin.
-   Modules outside that scope are switched off here, not deleted:
-   set a flag to true to bring one back.                            */
-export const FEATURES = {
-  ai: false,          // AI assistant (dock, "Ask AI" buttons)
-  predictive: false,  // Predictive & AI page
-  journeys: false,    // visibility-based journey control (needs visibility sensors)
-  dustStorm: false,   // dust-storm mode, visibility and airborne dust (no sensors at site)
-  ncm: false,         // NCM weather warnings
-  beacons: false,     // new field TWL beacons
-  newSensors: false,  // new black-globe / visibility / dust sensors
-  h2sDrill: false,    // wind-based muster guidance
+/* ── Editions ──────────────────────────────────────────────────────
+   scope · /wm        the system as covered by ADNOC's infrastructure answers
+                      (10 Dec 2026) and clarifications (15 Dec 2026), with the
+                      optional Plant Digital Twin and AI assistant.
+   full  · /wm/full   the complete platform: every module switched on.
+   Modules outside the scope are switched off per edition, not deleted.  */
+export type Edition = 'scope' | 'full'
+
+export interface Features {
+  ai: boolean          // AI assistant (dock, "Ask AI" buttons) · option O-2
+  predictive: boolean  // Predictive & AI page
+  journeys: boolean    // visibility-based journey control (needs visibility sensors)
+  dustStorm: boolean   // dust-storm mode, visibility and airborne dust (no sensors at site)
+  ncm: boolean         // NCM weather warnings
+  beacons: boolean     // new field TWL beacons
+  newSensors: boolean  // new black-globe / visibility / dust sensors
+  h2sDrill: boolean    // wind-based muster guidance
 }
+
+export const EDITION_FEATURES: Record<Edition, Features> = {
+  scope: { ai: true, predictive: false, journeys: false, dustStorm: false, ncm: false, beacons: false, newSensors: false, h2sDrill: false },
+  full:  { ai: true, predictive: true,  journeys: true,  dustStorm: true,  ncm: true,  beacons: true,  newSensors: true,  h2sDrill: true },
+}
+
+/** URL prefix of each edition (on wm.heatguard.ae the /wm part is hidden by the middleware) */
+export const EDITION_BASE: Record<Edition, string> = { scope: '/wm', full: '/wm/full' }
+
+/* ── Optional items (priced separately in the commercial proposal) ── */
+export const OPTIONS = {
+  twin:    { code: 'O-1', name: 'Plant Digital Twin',   days: 10 },
+  ai:      { code: 'O-2', name: 'AI assistant (on site)', days: 7 },
+  cctv:    { code: 'O-3', name: 'CCTV connectivity',    days: 5 },
+  gates:   { code: 'O-4', name: 'Barrier extension',    days: 3 },
+} as const
+export type OptionKey = keyof typeof OPTIONS
 
 export const ABU_DHABI_CITY = { lat: 24.4539, lng: 54.3773 }
 
@@ -71,19 +91,19 @@ const VAISALA: SensorKey[] = ['ta', 'rh', 'wind', 'pressure']
 const MUIR: SensorKey[] = ['ta', 'rh', 'wind', 'pressure']
 
 export const STATIONS: Station[] = [
-  { id: 'MP-01', name: 'Inlet / Slug catcher',   area: 'Main plant', model: 'Vaisala', eastKm: -0.6, northKm:  0.45, sensors: VAISALA, comms: 'QML201 logger → Modbus TCP over plant fibre → DCS (read from Experion)', lastSeenMin: 1 },
-  { id: 'MP-02', name: 'Gas treating trains',    area: 'Main plant', model: 'Vaisala', eastKm:  0.5, northKm:  0.4,  sensors: VAISALA, comms: 'QML201 logger → Modbus TCP over plant fibre → DCS (read from Experion)', lastSeenMin: 1 },
-  { id: 'MP-03', name: 'Sulphur recovery',       area: 'Main plant', model: 'Vaisala', eastKm:  0.55, northKm: -0.45, sensors: VAISALA, comms: 'QML201 logger → Modbus TCP over plant fibre → DCS (read from Experion)', lastSeenMin: 2 },
-  { id: 'MP-04', name: 'Utilities / Flare',      area: 'Main plant', model: 'Vaisala', eastKm: -0.55, northKm: -0.5, sensors: VAISALA, comms: 'QML201 logger → Modbus TCP over plant fibre → DCS (read from Experion)', lastSeenMin: 1 },
-  { id: 'WP-01', name: 'Well pad 01',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -3.5, northKm:  8.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 3 },
-  { id: 'WP-02', name: 'Well pad 02',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  1.5, northKm: 10.5,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 2 },
-  { id: 'WP-03', name: 'Well pad 03',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  6.0, northKm:  7.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 4 },
-  { id: 'WP-04', name: 'Well pad 04',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  8.5, northKm: -3.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 2 },
-  { id: 'WP-05', name: 'Well pad 05',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  4.0, northKm: -9.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 3 },
-  { id: 'WP-06', name: 'Well pad 06',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -2.0, northKm: -11.0, sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 5 },
-  { id: 'WP-07', name: 'Well pad 07',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.0, northKm: -5.0,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 47 },
-  { id: 'WP-08', name: 'Well pad 08',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -11.0, northKm:  1.0, sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 2 },
-  { id: 'WP-09', name: 'Well pad 09',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.5, northKm:  6.5,  sensors: MUIR, comms: 'CR1000 logger → analogue 4–20 mA → DCS (read from Experion)', lastSeenMin: 3 },
+  { id: 'MP-01', name: 'Inlet / Slug catcher',   area: 'Main plant', model: 'Vaisala', eastKm: -0.6, northKm:  0.45, sensors: VAISALA, comms: 'QML201 logger → dedicated WMS (NM10) → Modbus TCP → DCS (read from Experion)', lastSeenMin: 1 },
+  { id: 'MP-02', name: 'Gas treating trains',    area: 'Main plant', model: 'Vaisala', eastKm:  0.5, northKm:  0.4,  sensors: VAISALA, comms: 'QML201 logger → dedicated WMS (NM10) → Modbus TCP → DCS (read from Experion)', lastSeenMin: 1 },
+  { id: 'MP-03', name: 'Sulphur recovery',       area: 'Main plant', model: 'Vaisala', eastKm:  0.55, northKm: -0.45, sensors: VAISALA, comms: 'QML201 logger → dedicated WMS (NM10) → Modbus TCP → DCS (read from Experion)', lastSeenMin: 2 },
+  { id: 'MP-04', name: 'Utilities / Flare',      area: 'Main plant', model: 'Vaisala', eastKm: -0.55, northKm: -0.5, sensors: VAISALA, comms: 'QML201 logger → dedicated WMS (NM10) → Modbus TCP → DCS (read from Experion)', lastSeenMin: 1 },
+  { id: 'WP-01', name: 'Well pad 01',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -3.5, northKm:  8.0,  sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 3 },
+  { id: 'WP-02', name: 'Well pad 02',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  1.5, northKm: 10.5,  sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 2 },
+  { id: 'WP-03', name: 'Well pad 03',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  6.0, northKm:  7.0,  sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 4 },
+  { id: 'WP-04', name: 'Well pad 04',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  8.5, northKm: -3.0,  sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 2 },
+  { id: 'WP-05', name: 'Well pad 05',            area: 'Well pad',   model: 'Muir Matheson',   eastKm:  4.0, northKm: -9.0,  sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 3 },
+  { id: 'WP-06', name: 'Well pad 06',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -2.0, northKm: -11.0, sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 5 },
+  { id: 'WP-07', name: 'Well pad 07',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.0, northKm: -5.0,  sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 47 },
+  { id: 'WP-08', name: 'Well pad 08',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -11.0, northKm:  1.0, sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 2 },
+  { id: 'WP-09', name: 'Well pad 09',            area: 'Well pad',   model: 'Muir Matheson',   eastKm: -8.5, northKm:  6.5,  sensors: MUIR, comms: 'CR1000 logger → analogue, direct to DCS (read from Experion)', lastSeenMin: 3 },
 ]
 
 export const STALE_AFTER_MIN = 15
@@ -257,23 +277,25 @@ export interface Integration {
   req: string
 }
 
-const ALL_INTEGRATIONS: (Integration & { feature?: keyof typeof FEATURES })[] = [
-  { system: 'Main-plant weather stations', product: 'Vaisala (QML201 logger), PKG 2, 3 and 4', protocol: 'Station → DCS over plant fibre (Modbus TCP); values read from the DCS', direction: 'In',  data: 'Ta, RH, wind speed and direction, pressure', status: 'Ready', req: 'Q1–Q6' },
-  { system: 'Well-pad weather stations',   product: 'Muir Matheson (CR1000 logger), PKG 01', protocol: 'Analogue signals to the DCS; values read from the DCS', direction: 'In',  data: 'Ta, RH, wind speed and direction, pressure', status: 'Ready', req: 'Q1–Q6' },
-  { system: 'Plant DCS',                   product: 'Honeywell Experion R530',      protocol: 'Modbus TCP (read; write if approved)', direction: 'In/Out', data: 'In: all station values · Out: TWL zone per station, alarm summary', status: 'To be confirmed', req: 'Q7, Q8' },
+const ALL_INTEGRATIONS: (Integration & { feature?: keyof Features })[] = [
+  { system: 'Main-plant weather stations (4)', product: 'Vaisala, QML201 logger, PKG 2, 3 and 4', protocol: 'Stations → dedicated WMS system (NM10) → Modbus to the DCS; values read from the DCS', direction: 'In',  data: 'Ta, RH, wind speed and direction, pressure', status: 'Ready', req: 'Q1–Q6 · C-1 · C-2' },
+  { system: 'Well-pad weather stations (9)', product: 'Muir Matheson, CR1000 logger, PKG 01', protocol: 'Analogue signals, directly to the DCS; values read from the DCS', direction: 'In',  data: 'Ta, RH, wind speed and direction, pressure', status: 'Ready', req: 'Q1–Q6 · C-1 · C-2' },
+  { system: 'Plant DCS',                   product: 'Honeywell Experion R530',      protocol: 'Modbus TCP (read; write if approved)', direction: 'In/Out', data: 'In: all 13 station values · Out: TWL zone per station, alarm summary', status: 'To be confirmed', req: 'Q7, Q8' },
   { system: 'Data history',                product: 'On-site time-series store (no plant historian)', protocol: 'Internal to the Heatguard platform', direction: 'In/Out', data: 'All readings, TWL, alarms and actions', status: 'Planned', req: 'Q9, Q10' },
   { system: 'PAGA',                        product: 'Tyco ACE 100',                 protocol: 'External trigger: dry contacts or network interface (TBC)', direction: 'Out', data: 'Pre-recorded messages by zone; approval or automatic per C&E', status: 'To be confirmed', req: 'Q11, Q12' },
-  { system: 'Access control',              product: 'Honeywell EBI R600',           protocol: 'BACnet or Modbus over Ethernet/IP', direction: 'Out', data: 'Red Zone boom barrier (Security Gates 1, 2 and Sulphur gate can be added); approval or automatic per C&E', status: 'Ready', req: 'Q13, Q14' },
-  { system: 'TWL field beacons',           product: 'Zone 1 Ex LED beacons (new)', protocol: 'DCS digital outputs or new Ex remote I/O', direction: 'Out', data: 'TWL zone colour per station', status: 'Planned', req: 'R2', feature: 'beacons' },
-  { system: 'Black-globe sensors',         product: 'Zone 1 globe sensors (new)', protocol: 'Station logger or DCS analogue input', direction: 'In', data: 'Measured globe temperature for TWL', status: 'Planned', req: 'R1 · R2', feature: 'newSensors' },
-  { system: 'Visibility sensors',          product: 'Forward-scatter, Zone 1 (new)', protocol: 'Modbus / analogue to the DCS', direction: 'In',  data: 'Visibility (m), fog flag', status: 'Planned', req: 'R1 · §4', feature: 'newSensors' },
-  { system: 'NCM weather warnings',        product: 'National Center of Meteorology', protocol: 'ADNOC-accepted transfer method, or operator entry', direction: 'In', data: 'Heavy-rain and high-wind warnings', status: 'To be confirmed', req: 'R3 · R4', feature: 'ncm' },
-  { system: 'CCTV',                        product: 'Honeywell DVM (≈700 outdoor cameras; selected cameras shown)', protocol: 'View-only: DVM SDK or stream export (TBC)', direction: 'In',  data: 'Live video of selected cameras', status: 'To be confirmed', req: 'Q22' },
+  { system: 'Access control',              product: 'Honeywell EBI R600',           protocol: 'BACnet or Modbus over Ethernet/IP', direction: 'Out', data: 'Red Zone boom barrier (Security Gates 1, 2 and Sulphur gate: option O-4); approval or automatic per C&E', status: 'Ready', req: 'Q13, Q14' },
+  { system: 'TWL field beacons',           product: 'Zone 1 Ex LED beacons (new)', protocol: 'DCS digital outputs or new Ex remote I/O', direction: 'Out', data: 'TWL zone colour per station', status: 'Planned', req: 'Additional', feature: 'beacons' },
+  { system: 'Black-globe sensors',         product: 'Zone 1 globe sensors (new)', protocol: 'Station logger or DCS analogue input', direction: 'In', data: 'Measured globe temperature for TWL', status: 'Planned', req: 'Additional', feature: 'newSensors' },
+  { system: 'Visibility sensors',          product: 'Forward-scatter, Zone 1 (new)', protocol: 'Modbus / analogue to the DCS', direction: 'In',  data: 'Visibility (m), fog flag', status: 'Planned', req: 'Additional', feature: 'newSensors' },
+  { system: 'NCM weather warnings',        product: 'National Center of Meteorology', protocol: 'ADNOC-accepted transfer method, or operator entry', direction: 'In', data: 'Heavy-rain and high-wind warnings', status: 'To be confirmed', req: 'Additional', feature: 'ncm' },
+  { system: 'CCTV (option O-3)',           product: 'Honeywell DVM (≈700 outdoor cameras; selected cameras shown)', protocol: 'View-only: DVM SDK or stream export (TBC)', direction: 'In',  data: 'Live video of selected cameras', status: 'To be confirmed', req: 'Q22' },
 ]
 
-export const INTEGRATIONS: Integration[] = ALL_INTEGRATIONS.filter(i => !i.feature || FEATURES[i.feature])
+export function integrationsFor(f: Features): Integration[] {
+  return ALL_INTEGRATIONS.filter(i => !i.feature || f[i.feature])
+}
 
-/* ── Cause & effect (R4 · R5) ───────────────────────────────────────
+/* ── Cause & effect ───────────────────────────────────────
    Every action defaults to operator approval. A row can be switched to
    automatic only once the HSE-approved C&E reference is entered in
    Settings. Beacons are indication only and always follow the zone. */
@@ -288,7 +310,7 @@ export interface CauseEffect {
   beacon?: string
 }
 
-const ALL_CAUSE_EFFECT: (CauseEffect & { feature?: keyof typeof FEATURES })[] = [
+const ALL_CAUSE_EFFECT: (CauseEffect & { feature?: keyof Features })[] = [
   { id: 'CE-01', cause: 'TWL in Withdrawal zone at a station', keys: ['twl-w-'], paga: 'Withdrawal message to the station zone', access: 'Restrict entry to heat-stress permit holders', beacon: 'Red, flashing' },
   { id: 'CE-02', cause: 'TWL in Buffer zone at a station',     keys: ['twl-b-'], paga: 'Buffer advisory to the station zone', beacon: 'Orange' },
   { id: 'CE-03', cause: 'Route visibility below the STOP limit', keys: ['vis-s-'], paga: 'Drivers: all vehicle movement suspended', access: 'Hold the vehicle exit barrier', feature: 'journeys' },
@@ -299,16 +321,28 @@ const ALL_CAUSE_EFFECT: (CauseEffect & { feature?: keyof typeof FEATURES })[] = 
   { id: 'CE-08', cause: 'NCM heavy-rain or high-wind warning',    keys: ['ncm-'], paga: 'NCM warning message', feature: 'ncm' },
 ]
 
-export const CAUSE_EFFECT: CauseEffect[] = ALL_CAUSE_EFFECT
-  .filter(ce => !ce.feature || FEATURES[ce.feature])
-  .map(ce => (FEATURES.beacons ? ce : { ...ce, beacon: undefined }))
+export function causeEffectRows(f: Features): CauseEffect[] {
+  return ALL_CAUSE_EFFECT
+    .filter(ce => !ce.feature || f[ce.feature])
+    .map(ce => (f.beacons ? ce : { ...ce, beacon: undefined }))
+}
 
 export function causeEffectFor(alertId: string): CauseEffect | undefined {
-  return CAUSE_EFFECT.find(ce => ce.keys.some(k => (k.endsWith('-') ? alertId.startsWith(k) : alertId === k)))
+  return ALL_CAUSE_EFFECT.find(ce => ce.keys.some(k => (k.endsWith('-') ? alertId.startsWith(k) : alertId === k)))
 }
 
 /* ── TWL field beacons (one per station) ────────────────────────── */
 
 export function beaconDrive(area: Station['area']): string {
   return area === 'Main plant' ? 'DCS digital output or Ex remote I/O' : 'DCS digital output at the well pad (TBC)'
+}
+
+/** browser path → the matching in-app path of the scope edition
+    ('/', '/full', '/wm/full' → '/wm'; '/full/alerts', '/wm/full/alerts' → '/wm/alerts') */
+export function scopePath(pathname: string): string {
+  const clean = pathname.replace(/\/$/, '') || '/'
+  const p = clean === '/' ? '/wm' : clean.startsWith('/wm') ? clean : `/wm${clean}`
+  if (p === '/wm/full') return '/wm'
+  if (p.startsWith('/wm/full/')) return `/wm${p.slice(8)}`
+  return p
 }

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { RotateCcw, Video, SlidersHorizontal, Volume2, Check, Zap, Lightbulb } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWm, type WmSettings } from '@/lib/wm/context'
-import { CAMERAS, CAUSE_EFFECT, FEATURES, type Thresholds } from '@/lib/wm/config'
+import { CAMERAS, causeEffectRows, type Features, type Thresholds } from '@/lib/wm/config'
 import { Card } from '@/components/wm/ui'
 
 const ALL_FIELDS: { key: keyof Thresholds; label: string; unit: string; help: string }[] = [
@@ -16,8 +16,8 @@ const ALL_FIELDS: { key: keyof Thresholds; label: string; unit: string; help: st
   { key: 'dustStop', label: 'Dust high', unit: 'µg/m³', help: 'FFP2 masks, limit exposure.' },
 ]
 /* visibility limits need journeys; dust limits need the dust sensors */
-const FIELDS = ALL_FIELDS.filter(f =>
-  (FEATURES.journeys || !f.key.startsWith('vis')) && (FEATURES.dustStorm || !f.key.startsWith('dust')))
+const fieldsFor = (x: Features) => ALL_FIELDS.filter(f =>
+  (x.journeys || !f.key.startsWith('vis')) && (x.dustStorm || !f.key.startsWith('dust')))
 
 const VOICES: WmSettings['voice'][] = ['alloy', 'verse', 'sage', 'coral']
 
@@ -31,7 +31,8 @@ function ModeSwitch({ auto, disabled, onChange }: { auto: boolean; disabled: boo
 }
 
 function AutomationCard() {
-  const { settings, updateSettings } = useWm()
+  const { settings, updateSettings, features } = useWm()
+  const CAUSE_EFFECT = causeEffectRows(features)
   const a = settings.automation
   const hasRef = a.approvalRef.trim().length > 0
   const on = a.enabled && hasRef
@@ -55,7 +56,7 @@ function AutomationCard() {
       </div>
       <div className="overflow-x-auto mt-3">
         <table className="w-full text-[12px] min-w-[860px]">
-          <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2 w-14">Row</th><th>Cause</th><th>PAGA effect</th><th className="w-[150px]">PAGA mode</th><th>Access effect (EBI)</th><th className="w-[150px]">Access mode</th>{FEATURES.beacons && <th>Beacon</th>}</tr></thead>
+          <thead><tr className="text-left text-[10px] uppercase text-gray-400"><th className="py-2 w-14">Row</th><th>Cause</th><th>PAGA effect</th><th className="w-[150px]">PAGA mode</th><th>Access effect (EBI)</th><th className="w-[150px]">Access mode</th>{features.beacons && <th>Beacon</th>}</tr></thead>
           <tbody>{CAUSE_EFFECT.map(ce => (
             <tr key={ce.id} className="border-t border-slate-100 align-middle">
               <td className="py-2 font-bold">{ce.id}</td>
@@ -64,24 +65,25 @@ function AutomationCard() {
               <td>{ce.paga && <ModeSwitch auto={!!a.rows[ce.id]?.paga} disabled={!on} onChange={v => setRow(ce.id, 'paga', v)} />}</td>
               <td className="text-gray-600">{ce.access ?? '—'}</td>
               <td>{ce.access && <ModeSwitch auto={!!a.rows[ce.id]?.access} disabled={!on} onChange={v => setRow(ce.id, 'access', v)} />}</td>
-              {FEATURES.beacons && <td className="text-gray-600">{ce.beacon ? <span className="inline-flex items-center gap-1"><Lightbulb className="w-3.5 h-3.5 text-amber-500" />{ce.beacon}</span> : '—'}</td>}
+              {features.beacons && <td className="text-gray-600">{ce.beacon ? <span className="inline-flex items-center gap-1"><Lightbulb className="w-3.5 h-3.5 text-amber-500" />{ce.beacon}</span> : '—'}</td>}
             </tr>
           ))}</tbody>
         </table>
       </div>
-      <p className="mt-2 text-[11px] text-gray-400">{FEATURES.beacons && 'Beacons are indication only and always follow the TWL zone. '}Live automatic outputs follow ADNOC&apos;s safety logic review, with a SIL assessment where HSE requires it; outputs are only sent through the PAGA and EBI interfaces agreed with ADNOC.</p>
+      <p className="mt-2 text-[11px] text-gray-400">{features.beacons && 'Beacons are indication only and always follow the TWL zone. '}Live automatic outputs follow ADNOC&apos;s safety logic review, with a SIL assessment where HSE requires it; outputs are only sent through the PAGA and EBI interfaces agreed with ADNOC.</p>
     </Card>
   )
 }
 
 export default function SettingsPage() {
-  const { settings, updateSettings, resetSettings } = useWm()
+  const { settings, updateSettings, resetSettings, features } = useWm()
+  const FIELDS = fieldsFor(features)
   const [urls, setUrls] = useState<Record<string, string>>(settings.cameraUrls)
   const [saved, setSaved] = useState(false)
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <Card tone="mint" title={<span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Decision limits</span>} subtitle={FEATURES.journeys ? 'Applied instantly to journeys, alerts, PAGA suggestions and the AI assistant' : 'Applied instantly to alerts and PAGA suggestions'}
+      <Card tone="mint" title={<span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Decision limits</span>} subtitle={features.journeys ? 'Applied instantly to journeys, alerts, PAGA suggestions and the AI assistant' : 'Applied instantly to alerts and PAGA suggestions'}
         action={<button onClick={() => { resetSettings(); setUrls({}) }} className="text-[12px] font-semibold text-gray-500 flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" /> Reset all</button>}>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {FIELDS.map(f => (
@@ -117,7 +119,7 @@ export default function SettingsPage() {
         <p className="mt-2 text-[11px] text-gray-400">Plant cameras come through the Honeywell DVM connector (SDK or stream export).</p>
       </Card>
 
-      <Card title={<span className="flex items-center gap-2"><Volume2 className="w-4 h-4" /> {FEATURES.ai ? 'AI voice' : 'Preview voice'}</span>} subtitle={FEATURES.ai ? 'Voice used for spoken AI replies and PAGA previews' : 'Voice used to preview PAGA messages before they are sent'}>
+      <Card title={<span className="flex items-center gap-2"><Volume2 className="w-4 h-4" /> {features.ai ? 'AI voice' : 'Preview voice'}</span>} subtitle={features.ai ? 'Voice used for spoken AI replies and PAGA previews' : 'Voice used to preview PAGA messages before they are sent'}>
         <div className="flex flex-wrap gap-2">
           {VOICES.map(v => (
             <button key={v} onClick={() => updateSettings({ voice: v })}
